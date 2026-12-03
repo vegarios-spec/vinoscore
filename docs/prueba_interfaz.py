@@ -201,10 +201,12 @@ def seccion_sergio(nav, url: str) -> None:
             "la búsqueda también encuentra por código de trazabilidad")
     pg.get_by_label(BUSCAR).fill("")
 
-    # Historia del lote: el proceso primero y el análisis dentro.
+    # Historia del lote: en orden (un DEMO no trae etapa, así que no tiene evento de proceso; eso se prueba en "trazabilidad").
     historia = ficha_sergio.locator("[data-testid=historia] li")
+    aparece(historia)
     tipos = historia.evaluate_all("l => l.map(e => e.dataset.tipo)")
-    revisar(bool(tipos) and tipos[0] == "proceso" and "analisis" in tipos,
+    ORDEN_TIPOS = {"proceso": 0, "analisis": 1, "cata": 2, "almacenamiento": 3, "decision": 4}
+    revisar("analisis" in tipos and tipos == sorted(tipos, key=ORDEN_TIPOS.get),
             f"la ficha trae la historia del lote en orden ({tipos})")
 
     # Etiqueta QR: una imagen vectorial con el código de trazabilidad, y al imprimir solo sale la etiqueta.
@@ -484,9 +486,11 @@ def seccion_enologa(nav, url: str) -> None:
     revisar(codigo_capturado == "TUL-27-MAL-M03-001", f"el resultado muestra el código de trazabilidad ({codigo_capturado})")
     lote_api = next(l for l in api(url, "/lotes") if l["codigo"] == CODIGO_LARGO)
     ficha_api = api(url, f"/lotes/{lote_api['id']}")
-    revisar(ficha_api["variedad"] == "Malbec" and ficha_api["anada"] == 2027 and ficha_api["melga"] == "M03"
+    # La melga se escribe en el código (la columna "melga" de la ficha solo se llena si la parcela está registrada).
+    revisar(ficha_api["variedad"] == "Malbec" and ficha_api["anada"] == 2027 and "-M03-" in ficha_api["codigo_trazabilidad"]
+            and ficha_api["estado"] == "fermentacion"
             and ficha_api["otros"].get("acido_malico") == 1.8 and ficha_api["otros"].get("temperatura_muestra") == 18,
-            "se guardaron la identidad y los otros análisis")
+            "se guardaron la identidad (variedad, añada, melga en el código, etapa) y los otros análisis")
     revisar(pg.get_by_text(re.compile("^(Prometedor|Revisar en cata|Estándar)$")).count() > 0, "el resultado dice el semáforo con palabra")
     revisar(pg.get_by_text("Factores principales").count() > 0, "el resultado muestra los factores principales")
     esquinas(pg, "Enóloga, resultado")

@@ -61,7 +61,7 @@ sequenceDiagram
       A-->>E: Semáforo grande: Prometedor / Revisar en cata / Estándar
     else Faltan variables
       S-->>A: "Sin evaluación: faltan X variables del modelo"
-      A-->>E: Dice cuáles faltan; no se muestra ninguna probabilidad
+      A-->>E: Dice cuáles faltan y no muestra ninguna probabilidad
     end
     A-->>E: Código de trazabilidad y botón "Etiqueta QR"
   else No hay conexión
@@ -114,7 +114,7 @@ sequenceDiagram
   S-->>W: Lotes ordenados por probabilidad y costo de cada umbral
   W-->>G: Regla de decisión arriba, tabla de lotes y ficha del lote más prometedor
 
-  G->>W: Elige un lote en la tabla (su ficha aparece a la derecha; puede buscarlo por nombre o por código de trazabilidad)
+  G->>W: Elige un lote en la tabla (su ficha aparece a la derecha, y puede buscarlo por nombre o por código de trazabilidad)
   W->>S: GET /lotes/{id}
   S-->>W: Código de trazabilidad, análisis, semáforo, 3 factores principales e historia del lote
   W-->>G: Historia en orden: proceso, análisis, catas, almacenamiento y decisiones
