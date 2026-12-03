@@ -267,7 +267,7 @@ function Campo({
   ultimo?: boolean; // en el último campo, Enter guarda: el teclado muestra "Listo" en vez de "Siguiente"
   ref?: React.Ref<HTMLInputElement>;
 }) {
-  const describe = [ayuda && `${id}-ayuda`, normal && `${id}-normal`, aviso && `${id}-aviso`].filter(Boolean).join(" ");
+  const describe = [ayuda && `${id}-ayuda`, normal && `${id}-normal`, falta && `${id}-falta`, aviso && `${id}-aviso`].filter(Boolean).join(" ");
   return (
     <div className="clear-both">
       <label htmlFor={id} className="block text-sm font-medium">
@@ -299,7 +299,7 @@ function Campo({
         )}
       </div>
       {normal && <p id={`${id}-normal`} className="mt-1 text-xs text-suave tabular">{normal}</p>}
-      {falta && <p className="mt-1 text-sm font-medium text-rojo">Falta este dato.</p>}
+      {falta && <p id={`${id}-falta`} className="mt-1 text-sm font-medium text-rojo">Falta este dato.</p>}
       {aviso && (
         <p id={`${id}-aviso`} className="mt-1.5 border-l-2 border-ambar pl-3 text-sm">
           {aviso}
@@ -315,6 +315,9 @@ function PantallaResultado({ d, onInicio, onNuevo }: { d: DatosResultado; onInic
   useEffect(() => {
     api.configuracion().then((c) => setUmbral(c.umbral_activo)).catch(() => undefined);
   }, []);
+  // Al aparecer el resultado, el foco pasa al resumen: quien usa lector de pantalla oye el semáforo y la probabilidad.
+  const resumen = useRef<HTMLDivElement>(null);
+  useEffect(() => resumen.current?.focus(), []);
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-12 pt-6">
@@ -323,7 +326,13 @@ function PantallaResultado({ d, onInicio, onNuevo }: { d: DatosResultado; onInic
         {d.tanque && <>, tanque {d.tanque}</>}
       </p>
 
-      <div className="mt-5 border-y border-linea py-6">
+      <div
+        ref={resumen}
+        role="group"
+        aria-label={`Resultado: ${SEMAFORO[d.semaforo].etiqueta}, ${pct(d.probabilidad)}`}
+        tabIndex={-1}
+        className="mt-5 border-y border-linea py-6 outline-none"
+      >
         <div className="flex items-end justify-between gap-4">
           <p className="text-2xl font-medium leading-none tabular">{pct(d.probabilidad)}</p>
           <InsigniaSemaforo semaforo={d.semaforo} tam={12} />
@@ -356,12 +365,14 @@ function PantallaResultado({ d, onInicio, onNuevo }: { d: DatosResultado; onInic
 }
 
 function PantallaPendiente({ p, onInicio, onNuevo }: { p: Pendiente; onInicio: () => void; onNuevo: () => void }) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titulo.current?.focus(), []);
   return (
     <div className="mx-auto max-w-xl px-4 pb-12 pt-6">
       <p className="flex items-center gap-2 text-sm text-suave">
         <Marcador tipo="pendiente" tam={12} /> Sin conexión
       </p>
-      <h1 className="mt-4 text-xl font-medium">Guardado en tu teléfono</h1>
+      <h1 ref={titulo} tabIndex={-1} className="mt-4 text-xl font-medium outline-none">Guardado en tu teléfono</h1>
       <p className="mt-3 text-base [overflow-wrap:anywhere]">
         El lote <strong className="font-medium">{p.payload.codigo}</strong> se enviará solo en cuanto vuelva la red. Su resultado aparecerá en la lista de lotes.
       </p>

@@ -10,10 +10,10 @@ Dos listas: lo que **falta hacer** y lo que **falta saber**. La segunda se contr
 
 ### Pruebas y calidad
 
-1. Probar con un lector de pantalla real (NVDA en Windows y TalkBack en el celular). axe no lo sustituye.
-2. Probar la app instalada en un celular de verdad: instalarla como app (PWA, requiere HTTPS) y capturar sin conexión.
-3. Probar `docker compose up --build`. Está bloqueado porque la virtualización está apagada en el BIOS y falta instalar WSL 2.
-4. Probar `iniciar.sh` y el `Makefile` en Mac o Linux.
+1. Probar con un lector de pantalla real (NVDA en Windows y TalkBack en el celular). axe no lo sustituye. **La guía ya está escrita** en [`pruebas_manuales.md`](pruebas_manuales.md); falta hacerla.
+2. Probar la app instalada en un celular de verdad: instalarla como app (PWA, requiere HTTPS) y capturar sin conexión. **Guía en `pruebas_manuales.md`** (sección 3); falta la dirección con HTTPS y hacerla.
+3. Probar `docker compose up --build`. No se puede en la computadora de desarrollo (virtualización apagada en el BIOS y falta WSL 2), así que lo prueba el CI (trabajo `docker`). **Falta la primera corrida del CI.**
+4. Probar `iniciar.sh` y el `Makefile` en Mac o Linux. Lo prueba el CI (`./iniciar.sh` en Ubuntu y macOS; `make iniciar` en Ubuntu). **Falta la primera corrida del CI**; `make` en Mac sigue sin probarse.
 
 ### Para que sirva de verdad (producción)
 

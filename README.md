@@ -1,5 +1,7 @@
 # VinoScore
 
+[![CI](https://github.com/vegarios-spec/vinoscore/actions/workflows/ci.yml/badge.svg)](https://github.com/vegarios-spec/vinoscore/actions/workflows/ci.yml)
+
 **VinoScore estima si un caldo de vino blanco es *prometedor*** (calidad sensorial de 7 o más, en una escala de 0 a 10) a partir de 11 análisis de laboratorio.
 
 Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio formador, **Sergio García**, contador con una finca familiar en San Juan, Argentina, que todavía no produce vino. Lo usan dos personas sobre una sola base de datos:
@@ -81,8 +83,8 @@ Opciones: `.\iniciar.ps1 -SinDemo` (sin datos de demostración), `-Puerto 9000`,
 
 | Forma | Comando | Estado |
 |---|---|---|
-| Docker | `docker compose up --build` | ⚠️ Incluido, **sin probar** (la máquina de desarrollo no tenía Docker) |
-| Make | `make iniciar` (también `make pruebas`, `make web`, `make demo`) | Probado en Windows 11 con GNU Make 4.4.1 (en Mac y Linux, sin probar). Ojo: `make limpiar` borra también `vinoscore.db` |
+| Docker | `docker compose up --build` | ⚠️ **Sin probar todavía.** El CI lo prueba en cada push (trabajo `docker`: construye, arranca y consulta `/docs` y `/lotes`), pero **aún no ha corrido**. La máquina de desarrollo no puede usar Docker (virtualización apagada y sin WSL 2). Este aviso se quita cuando el CI pase |
+| Make | `make iniciar` (también `make pruebas`, `make web`, `make demo`) | Probado a mano en Windows 11 con GNU Make 4.4.1. En Ubuntu lo prueba el CI (trabajo `iniciar`) pero **aún no ha corrido**; en Mac, sin probar. Ojo: `make limpiar` borra también `vinoscore.db` |
 | Modo desarrollo | `uvicorn api.main:app --reload` y, en otra terminal, `cd web && npm run dev` (<http://localhost:5173>) | Probado |
 
 ### Probarlo desde el celular
@@ -97,6 +99,19 @@ Con el servidor corriendo, abre `http://<IP de tu computadora>:8000` en el celul
 ```
 
 50 pruebas: predicción y semáforo, razones, regla de decisión (costo por umbral), validación de datos y los endpoints. Usan una base de datos temporal, nunca la real.
+
+**Integración continua (CI).** En cada push y pull request, GitHub Actions (`.github/workflows/ci.yml`) corre, sin depender de ninguna computadora en particular:
+
+| Trabajo | Qué prueba |
+|---|---|
+| `api` | Las 50 pruebas de pytest (Ubuntu, Python 3.12) |
+| `web` | `tsc --noEmit` y `npm run build` (Node 20) |
+| `docker` | `docker compose up --build`, espera a `/docs` y comprueba que `/lotes` responda 200 |
+| `iniciar` | `./iniciar.sh` (Ubuntu y macOS) y `make iniciar` (Ubuntu): la web y `/lotes` deben responder |
+| `interfaz` | La prueba de interfaz con Playwright, contra una base de prueba (`prueba.db`, nunca `vinoscore.db`) |
+| `accesibilidad` | axe (`@axe-core/playwright`) en las pantallas de la enóloga y de Sergio, en tema oscuro y claro; falla solo con problemas *serious* o *critical* |
+
+Lo que ninguna máquina automática puede revisar (lector de pantalla y teléfono real) está en [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md).
 
 **Prueba de la interfaz** (Playwright, con la API corriendo y la web compilada):
 
@@ -244,6 +259,8 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 - [`docs/contexto_sergio.md`](docs/contexto_sergio.md): lo que dijo Sergio en sus dos videos (su finca, qué pidió y qué hay que registrar). Léelo primero.
 - [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso.
 - [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md): qué falta para una aplicación completa y qué hay que conseguir.
+- [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md): guías para probar con lector de pantalla (NVDA y TalkBack) y con un teléfono real.
+- [`docs/pendientes.md`](docs/pendientes.md): lo que falta hacer y lo que falta saber.
 
 ---
 
