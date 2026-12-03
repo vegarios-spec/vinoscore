@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Decision, LoteFicha, LoteResumen, Simulacion, Variable } from "../tipos";
-import { Avisos, BarraProbabilidad, Boton, Cargando, ErrorCaja, InsigniaDemo, InsigniaSemaforo, ListaRazones } from "../ui";
+import { EtiquetaQR } from "../Etiqueta";
+import type { Catalogos, Decision, ItemTiempo, LoteFicha, LoteResumen, Simulacion, TipoItem, Variable } from "../tipos";
+import { Avisos, BarraProbabilidad, Boton, Cargando, ErrorCaja, InsigniaDemo, InsigniaSemaforo, ListaRazones, Marcador } from "../ui";
 import { SEMAFORO, fechaHora, fechaRelativa, fraseProbabilidad, num, pct } from "../util";
 
 const CONTROLES: { clave: string; paso: number }[] = [
@@ -116,13 +117,49 @@ function Simulador({ ficha, variables, umbral }: { ficha: LoteFicha; variables: 
   );
 }
 
+// ------------------------------------------------------------ historia del lote
+const NOMBRE_TIPO: Record<TipoItem, string> = {
+  proceso: "Proceso", analisis: "Análisis", cata: "Cata", almacenamiento: "Almacenamiento", decision: "Decisión",
+};
+
+/** Todo lo que le ha pasado al lote, en orden: proceso, análisis, catas, guarda y decisiones. */
+function HistoriaLote({ items }: { items: ItemTiempo[] }) {
+  return (
+    <section aria-labelledby="historia-titulo">
+      <h3 id="historia-titulo" className="text-base font-medium">Historia del lote</h3>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-suave">Todavía no hay nada registrado.</p>
+      ) : (
+        <ol data-testid="historia" className="mt-2 divide-y divide-linea border-y border-linea">
+          {items.map((it, i) => (
+            <li key={i} data-tipo={it.tipo} className="flex gap-3 py-2.5 text-sm">
+              <span className="mt-1 w-4 shrink-0">{it.semaforo ? <Marcador tipo={it.semaforo} /> : it.titulo.startsWith("Sin evaluación") ? <Marcador tipo="pendiente" /> : null}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap justify-between gap-x-3">
+                  <span className="font-medium [overflow-wrap:anywhere]">
+                    <span className="font-normal text-suave">{NOMBRE_TIPO[it.tipo]}: </span>
+                    {it.titulo}
+                  </span>
+                  <span className="text-xs text-suave">{fechaHora(it.fecha)}</span>
+                </span>
+                {it.detalle && <span className="mt-0.5 block text-suave [overflow-wrap:anywhere]">{it.detalle}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 // -------------------------------------------------------------------- ficha
 /** Todo sobre un lote: resultado, decisión, factores, simulador, análisis e historial. */
 export function FichaLote({
-  resumen, variables, umbral, onDecidido,
+  resumen, variables, catalogos, umbral, onDecidido,
 }: {
   resumen: LoteResumen;
   variables: Variable[];
+  catalogos: Catalogos | null;
   umbral: number;
   onDecidido: () => void;
 }) {
@@ -131,6 +168,7 @@ export function FichaLote({
   const [comentario, setComentario] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [etiqueta, setEtiqueta] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -165,11 +203,34 @@ export function FichaLote({
   return (
     <section aria-label="Ficha del lote" className="space-y-7">
       <header>
-        <h2 className="flex flex-wrap items-center gap-2 text-xl font-medium leading-tight">
+        {/* El código de trazabilidad va arriba de todo: es con el que se ubica el lote en la bodega */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p data-testid="codigo-trazabilidad" className="text-base font-semibold tabular tracking-wide [overflow-wrap:anywhere]">
+            {resumen.codigo_trazabilidad}
+          </p>
+          <Boton variante="secundario" className="!min-h-9" onClick={() => setEtiqueta(true)}>Etiqueta QR</Boton>
+        </div>
+        <h2 className="mt-2 flex flex-wrap items-center gap-2 text-xl font-medium leading-tight">
           Lote {resumen.codigo} {resumen.es_demo && <InsigniaDemo />}
         </h2>
         <p className="mt-1 text-sm text-suave">
-          {[resumen.tanque && `Tanque ${resumen.tanque}`, fechaRelativa(resumen.fecha), resumen.capturado_por && `Capturó ${resumen.capturado_por}`]
+          {[
+            resumen.tanque && `Tanque ${resumen.tanque}`,
+            fechaRelativa(resumen.fecha),
+            resumen.capturado_por && `Capturó ${resumen.capturado_por}`,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </p>
+        <p data-testid="identidad" className="mt-0.5 text-sm text-suave">
+          {[
+            ficha?.tipo_vino ?? resumen.tipo_vino ?? null,
+            ficha?.variedad ?? resumen.variedad,
+            (ficha?.anada ?? resumen.anada) ? `añada ${ficha?.anada ?? resumen.anada}` : "añada desconocida",
+            ficha?.region && `región: ${ficha.region}`,
+            ficha?.melga && `melga ${ficha.melga}`,
+            ficha?.estado && catalogos?.estados.find((e) => e.clave === ficha.estado)?.nombre,
+          ]
             .filter(Boolean)
             .join(", ")}
         </p>
@@ -177,6 +238,17 @@ export function FichaLote({
 
       {error && <ErrorCaja>{error}</ErrorCaja>}
       {!ficha && !error && <Cargando />}
+      {ficha && !(sem && ficha.probabilidad !== null) && (
+        // Todavía no hay un análisis con las 11 variables del modelo: se dice qué falta y no se inventa nada.
+        <div role="group" aria-label="Sin evaluación" className="border-y border-linea py-4">
+          <p className="flex items-center gap-2 text-sm font-medium"><Marcador tipo="pendiente" tam={12} /> Sin evaluación</p>
+          <p className="mt-2 text-base font-medium">{ficha.mensaje_evaluacion ?? "Sin evaluación: todavía no hay análisis."}</p>
+          <p className="mt-1 text-sm text-suave">
+            El modelo necesita las {variables.length} variables para evaluar un lote. Cuando la enóloga capture un análisis completo,
+            aparecerán aquí la probabilidad, el semáforo y los botones de decisión.
+          </p>
+        </div>
+      )}
       {ficha && sem && ficha.probabilidad !== null && (
         <>
           <div>
@@ -243,6 +315,26 @@ export function FichaLote({
             </table>
           </section>
 
+          {Object.keys(ficha.otros).length > 0 && (
+            <section>
+              <Subtitulo>Otros análisis (no entran al modelo)</Subtitulo>
+              <table className="mt-2 w-full text-sm">
+                <tbody>
+                  {(catalogos?.otros_analisis ?? [])
+                    .filter((o) => ficha.otros[o.clave] !== undefined)
+                    .map((o) => (
+                      <tr key={o.clave} className="border-t border-linea">
+                        <th scope="row" className="py-1.5 pr-2 text-left font-normal text-suave">{o.nombre}</th>
+                        <td className="py-1.5 text-right tabular">
+                          {num(ficha.otros[o.clave], o.decimales)} <span className="text-suave">{o.unidad}</span>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
           {ficha.decisiones.length > 0 && (
             <section>
               <Subtitulo>Decisiones anteriores</Subtitulo>
@@ -261,6 +353,10 @@ export function FichaLote({
           )}
         </>
       )}
+
+      {ficha && <HistoriaLote items={ficha.linea_tiempo} />}
+
+      {etiqueta && <EtiquetaQR lote={ficha ?? resumen} onCerrar={() => setEtiqueta(false)} />}
     </section>
   );
 }

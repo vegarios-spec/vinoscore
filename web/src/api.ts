@@ -1,6 +1,6 @@
 import type {
-  CapturaPayload, Configuracion, Decision, LoteFicha, LoteResumen, Perilla, Resultado,
-  Resumen, Simulacion, Variable,
+  Catalogos, CapturaPayload, CataPayload, Configuracion, Decision, LoteFicha, LoteResumen, Perilla,
+  Resultado, Resumen, Simulacion, Variable,
 } from "./tipos";
 
 const BASE: string = import.meta.env.VITE_API_URL ?? "";
@@ -62,6 +62,8 @@ function query(params: Record<string, string | number | undefined | null>): stri
 
 export const api = {
   variables: () => pedir<Variable[]>("/variables"),
+  catalogos: () => pedir<Catalogos>("/catalogos"),
+  crearCata: (p: CataPayload) => pedir<{ id: number; codigo: string; codigo_trazabilidad: string }>("/catas", enJson(p)),
   crearAnalisis: (p: CapturaPayload) => pedir<Resultado>("/analisis", enJson(p)),
   lotes: (f: { desde?: string; hasta?: string; tanque?: string; capturado_por?: string; semaforo?: string; orden?: string } = {}) =>
     pedir<LoteResumen[]>(`/lotes${query(f)}`),

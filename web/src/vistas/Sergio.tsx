@@ -3,11 +3,13 @@ import { api } from "../api";
 import { Cabecera } from "../Cabecera";
 import type { Rol } from "../Cabecera";
 import { Panel } from "../Panel";
-import type { Configuracion, LoteResumen, Semaforo, Variable } from "../tipos";
+import type { Catalogos, Configuracion, LoteResumen, Semaforo, Variable } from "../tipos";
 import { BarraProbabilidad, Cargando, ErrorCaja, InsigniaDemo, Marcador, Vacio } from "../ui";
 import { ORDEN_SEMAFORO, SEMAFORO, fechaRelativa, haceDias, pct } from "../util";
 import { FichaLote } from "./FichaLote";
 import { Regla } from "./Regla";
+
+const ORDEN_GRUPOS: (Semaforo | "sin")[] = [...ORDEN_SEMAFORO, "sin"];
 
 /** true en pantallas de 1024 px o más, donde la ficha vive en su propia columna. */
 function useAncha() {
@@ -23,9 +25,10 @@ function useAncha() {
 }
 
 export function VistaSergio({
-  variables, rol, onRol, nombre, onNombre,
+  variables, catalogos, rol, onRol, nombre, onNombre,
 }: {
   variables: Variable[] | null;
+  catalogos: Catalogos | null;
   rol: Rol;
   onRol: (r: Rol) => void;
   nombre: string;
@@ -43,7 +46,7 @@ export function VistaSergio({
   const [periodo, setPeriodo] = useState<"todo" | "7" | "30">("7");
   const [tanque, setTanque] = useState("");
   const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState<Semaforo | null>(null);
+  const [filtro, setFiltro] = useState<Semaforo | "sin" | null>(null);
 
   const umbral = cfg?.umbral_activo ?? 0.5;
 
@@ -70,18 +73,20 @@ export function VistaSergio({
       .catch(() => undefined);
   }, [version]);
 
-  // La búsqueda por código es local; los conteos salen de lo que se está viendo.
-  const visibles = useMemo(
-    () => (lotes ?? []).filter((l) => l.codigo.toLowerCase().includes(busqueda.trim().toLowerCase())),
-    [lotes, busqueda],
-  );
+  // La búsqueda es local y sirve con el nombre del lote o con su código de trazabilidad.
+  // Los conteos salen de lo que se está viendo.
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return (lotes ?? []).filter((l) => l.codigo.toLowerCase().includes(q) || l.codigo_trazabilidad.toLowerCase().includes(q));
+  }, [lotes, busqueda]);
   const conteo = useMemo(() => {
-    const c: Record<Semaforo, number> = { verde: 0, amarillo: 0, rojo: 0 };
-    for (const l of visibles) if (l.semaforo) c[l.semaforo]++;
+    const c: Record<Semaforo | "sin", number> = { verde: 0, amarillo: 0, rojo: 0, sin: 0 };
+    for (const l of visibles) c[l.semaforo ?? "sin"]++;
     return c;
   }, [visibles]);
-  const grupos = ORDEN_SEMAFORO.filter((s) => !filtro || filtro === s)
-    .map((s) => ({ s, filas: visibles.filter((l) => l.semaforo === s) }))
+  // Los lotes que todavía no se pudieron evaluar (faltan variables del modelo) van en su propio grupo, al final.
+  const grupos = ORDEN_GRUPOS.filter((g) => !filtro || filtro === g)
+    .map((s) => ({ s, filas: visibles.filter((l) => (l.semaforo ?? "sin") === s) }))
     .filter((g) => g.filas.length > 0);
   const enTabla = grupos.flatMap((g) => g.filas);
 
@@ -103,7 +108,7 @@ export function VistaSergio({
 
   const ficha =
     actual && variables ? (
-      <FichaLote key={actual.id} resumen={actual} variables={variables} umbral={umbral} onDecidido={() => setVersion((v) => v + 1)} />
+      <FichaLote key={actual.id} resumen={actual} variables={variables} catalogos={catalogos} umbral={umbral} onDecidido={() => setVersion((v) => v + 1)} />
     ) : null;
 
   // Qué decir cuando la ficha no puede mostrar un lote: cada causa con su propio texto.
@@ -147,6 +152,15 @@ export function VistaSergio({
                   </button>
                 ))}
                 <button
+                  onClick={() => setFiltro((f) => (f === "sin" ? null : "sin"))}
+                  aria-pressed={filtro === "sin"}
+                  className="flex min-h-10 items-center gap-2 border-r border-linea px-3 text-sm hover:bg-realce aria-pressed:bg-texto aria-pressed:text-fondo"
+                >
+                  <Marcador tipo="pendiente" />
+                  <span className="font-medium tabular">{conteo.sin}</span>
+                  Sin evaluar
+                </button>
+                <button
                   onClick={() => setFiltro(null)}
                   aria-pressed={filtro === null}
                   className="flex min-h-10 items-center gap-2 px-3 text-sm hover:bg-realce aria-pressed:bg-texto aria-pressed:text-fondo"
@@ -166,8 +180,8 @@ export function VistaSergio({
                 type="search"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar lote"
-                aria-label="Buscar lote por código"
+                placeholder="Buscar lote o código"
+                aria-label="Buscar lote por nombre o código de trazabilidad"
                 className="campo !min-h-10 !w-44 text-sm"
               />
               <select value={periodo} onChange={(e) => setPeriodo(e.target.value as typeof periodo)} aria-label="Periodo" className="campo !min-h-10 !w-auto text-sm">
@@ -226,8 +240,8 @@ export function VistaSergio({
                         <tr className="border-b border-linea bg-superficie">
                           <th scope="rowgroup" colSpan={5} className="px-4 py-2 text-left font-normal">
                             <span className="inline-flex items-center gap-2">
-                              <Marcador tipo={s} />
-                              <span className="font-medium">{SEMAFORO[s].etiqueta}</span>
+                              <Marcador tipo={s === "sin" ? "pendiente" : s} />
+                              <span className="font-medium">{s === "sin" ? "Sin evaluar" : SEMAFORO[s].etiqueta}</span>
                               <span className="text-suave tabular">{filas.length} {filas.length === 1 ? "lote" : "lotes"}</span>
                             </span>
                           </th>
@@ -256,6 +270,8 @@ export function VistaSergio({
                                   <span className="truncate">{l.codigo}</span>
                                   {l.es_demo && <InsigniaDemo />}
                                 </button>
+                                {/* El código de trazabilidad, siempre a la vista: se pega en el tanque y se dicta por teléfono */}
+                                <span data-testid="traz" className="block truncate text-xs text-suave tabular">{l.codigo_trazabilidad}</span>
                                 {/* Lo que no cabe en columnas va bajo el código: tanque y fecha en celular, fecha en laptop */}
                                 <span className="block truncate text-xs text-suave md:hidden">
                                   {[l.tanque && `Tanque ${l.tanque}`, fechaRelativa(l.fecha)].filter(Boolean).join(", ")}
@@ -271,7 +287,11 @@ export function VistaSergio({
                                       <BarraProbabilidad p={l.probabilidad} semaforo={l.semaforo} umbral={umbral} />
                                     </span>
                                   )}
-                                  <span className="w-12 text-right font-medium tabular">{l.probabilidad !== null ? pct(l.probabilidad) : "–"}</span>
+                                  {l.probabilidad !== null ? (
+                                    <span className="w-12 text-right font-medium tabular">{pct(l.probabilidad)}</span>
+                                  ) : (
+                                    <span className="text-right text-xs text-suave">Sin evaluar</span>
+                                  )}
                                 </span>
                               </td>
                               <td className={`whitespace-nowrap px-4 py-2.5 ${l.decision_actual ? "" : "text-suave"}`}>{l.decision_actual ?? "Sin decidir"}</td>

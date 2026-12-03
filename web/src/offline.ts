@@ -6,18 +6,24 @@
  * `id_cliente`, así que si el envío se repite el servidor no la duplica.
  */
 import { api, ErrorApi, ErrorRed } from "./api";
-import type { CapturaPayload } from "./tipos";
+import type { CapturaPayload, CataPayload } from "./tipos";
 
 const BD = "vinoscore";
 const ALMACEN = "pendientes";
 export const EVENTO = "vinoscore:pendientes";
 
+/** Lo que espera conexión: un análisis o una cata (las anteriores a las catas no traen `tipo`: son análisis). */
 export interface Pendiente {
   id_cliente: string;
-  payload: CapturaPayload;
+  tipo?: "analisis" | "cata";
+  payload: CapturaPayload | CataPayload;
   creada: string;
   error?: string; // el servidor la rechazó: hay que corregirla
 }
+
+/** Cómo se llama en las listas: "L-2026-014" o "Cata de L-2026-014". */
+export const nombrePendiente = (p: Pendiente) =>
+  p.tipo === "cata" ? `Cata de ${p.payload.codigo}` : String(p.payload.codigo);
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((ok, mal) => {
@@ -50,7 +56,14 @@ export function nuevoId(): string {
 }
 
 export async function guardarPendiente(payload: CapturaPayload): Promise<Pendiente> {
-  const p: Pendiente = { id_cliente: payload.id_cliente, payload, creada: new Date().toISOString() };
+  const p: Pendiente = { id_cliente: payload.id_cliente, tipo: "analisis", payload, creada: new Date().toISOString() };
+  await tx("readwrite", (s) => s.put(p));
+  avisar();
+  return p;
+}
+
+export async function guardarPendienteCata(payload: CataPayload): Promise<Pendiente> {
+  const p: Pendiente = { id_cliente: payload.id_cliente, tipo: "cata", payload, creada: new Date().toISOString() };
   await tx("readwrite", (s) => s.put(p));
   avisar();
   return p;
@@ -77,7 +90,8 @@ export async function sincronizar(): Promise<{ enviadas: number; rechazadas: num
   try {
     for (const p of await listarPendientes()) {
       try {
-        await api.crearAnalisis(p.payload);
+        if (p.tipo === "cata") await api.crearCata(p.payload as CataPayload);
+        else await api.crearAnalisis(p.payload as CapturaPayload);
         await quitar(p.id_cliente);
         enviadas++;
       } catch (e) {

@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { guardarLocal, leerLocal } from "./almacen";
 import { api } from "./api";
 import type { Rol } from "./Cabecera";
-import type { Variable } from "./tipos";
+import type { Catalogos, Variable } from "./tipos";
 import { VistaEnologa } from "./vistas/Enologa";
 import { VistaSergio } from "./vistas/Sergio";
 
 const LS_ROL = "vinoscore.rol";
 const LS_NOMBRE = "vinoscore.nombre";
 const LS_VARIABLES = "vinoscore.variables";
+const LS_CATALOGOS = "vinoscore.catalogos";
 
 function leerRol(): Rol {
   // Se puede abrir directo con ?rol=sergio (útil para compartir el enlace).
@@ -31,7 +32,15 @@ export default function App() {
     }
   });
 
-  // La lista de análisis se guarda en el navegador para poder capturar sin conexión.
+  const [catalogos, setCatalogos] = useState<Catalogos | null>(() => {
+    try {
+      return JSON.parse(leerLocal(LS_CATALOGOS) ?? "null");
+    } catch {
+      return null;
+    }
+  });
+
+  // Las listas (análisis, etapas, atributos de cata…) se guardan en el navegador para poder capturar sin conexión.
   useEffect(() => {
     api
       .variables()
@@ -42,12 +51,22 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    api
+      .catalogos()
+      .then((c) => {
+        setCatalogos(c);
+        guardarLocal(LS_CATALOGOS, JSON.stringify(c));
+      })
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => guardarLocal(LS_ROL, rol), [rol]);
   useEffect(() => guardarLocal(LS_NOMBRE, nombre), [nombre]);
 
   return rol === "enologa" ? (
-    <VistaEnologa variables={variables} nombre={nombre} onNombre={setNombre} rol={rol} onRol={setRol} />
+    <VistaEnologa variables={variables} catalogos={catalogos} nombre={nombre} onNombre={setNombre} rol={rol} onRol={setRol} />
   ) : (
-    <VistaSergio variables={variables} rol={rol} onRol={setRol} nombre={nombre} onNombre={setNombre} />
+    <VistaSergio variables={variables} catalogos={catalogos} rol={rol} onRol={setRol} nombre={nombre} onNombre={setNombre} />
   );
 }

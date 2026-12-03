@@ -143,3 +143,23 @@ input[type="range"] {
     animation: none !important;
   }
 }
+
+/* Al imprimir solo sale la etiqueta del lote (QR + código), en blanco y negro. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #etiqueta-imprimible,
+  #etiqueta-imprimible * {
+    visibility: visible !important;
+  }
+  #etiqueta-imprimible {
+    position: fixed;
+    left: 0;
+    top: 0;
+  }
+}
