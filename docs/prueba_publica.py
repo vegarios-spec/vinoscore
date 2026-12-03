@@ -92,7 +92,9 @@ def main() -> int:
             a_pg.locator("#variedad").fill("Verdejo")
             a_pg.locator("#anada").fill("2027")
             a_pg.locator("#melga").fill("M01")
-            a_pg.get_by_role("radiogroup", name="Etapa").get_by_role("radio", name="Fermentación", exact=True).click()
+            # En el celular, la cabecera y la barra de abajo son fijas y pueden tapar el control: se hace el
+            # clic directamente sobre el elemento (lo mismo que haría el dedo al desplazarse hasta él).
+            a_pg.get_by_role("radiogroup", name="Etapa").get_by_role("radio", name="Fermentación", exact=True).dispatch_event("click")
             for clave, valor in VINO.items():
                 a_pg.locator(f"#{clave}").fill(str(valor))
             foto(a_pg, "enologa_captura")

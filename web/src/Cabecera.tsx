@@ -67,14 +67,19 @@ export function Cabecera({
   return (
     <header className="sticky top-0 z-30 border-b border-linea bg-fondo">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 lg:px-6">
-        <span className="flex items-center gap-3">
+        <span className="flex min-w-0 items-center gap-2 sm:gap-3">
           <span className="text-base font-semibold tracking-tight">VinoScore</span>
           {cuenta?.demo && (
-            <span className="border border-linea-fuerte px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-suave">Demostración</span>
+            // En el celular dice "Demo": con el nombre completo la cabecera pasaba de 390 px y el teléfono
+            // reducía toda la página (los botones de abajo quedaban fuera de la pantalla).
+            <span className="border border-linea-fuerte px-1.5 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-suave sm:px-2 sm:text-xs">
+              <span className="sm:hidden" aria-hidden>Demo</span>
+              <span className="sr-only sm:not-sr-only">Demostración</span>
+            </span>
           )}
         </span>
 
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           {extra}
           <button
             onClick={() => {
@@ -93,9 +98,9 @@ export function Cabecera({
               onClick={() => setAbierto((a) => !a)}
               aria-expanded={abierto}
               aria-haspopup="true"
-              className="flex h-10 items-center gap-2 px-3 text-sm font-medium hover:bg-realce"
+              className="flex h-10 items-center gap-2 px-2 text-sm font-medium hover:bg-realce sm:px-3"
             >
-              <span className="max-w-40 truncate">{quien}</span>
+              <span className="max-w-24 truncate sm:max-w-40">{quien}</span>
               <span aria-hidden className="text-[0.625rem] text-suave">▼</span>
             </button>
             {abierto && cuenta && (
