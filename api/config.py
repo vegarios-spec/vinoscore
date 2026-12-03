@@ -29,7 +29,7 @@ RUTA_METRICAS = Path(os.getenv("METRICAS_PATH", RAIZ / "modelo" / "metricas.json
 
 # Orígenes permitidos para CORS (separados por coma).
 CORS_ORIGINS = [
-    o.strip()
+    o.strip().rstrip("/")  # "https://x.vercel.app/" nunca coincide con el origen real: se quita la diagonal
     for o in os.getenv(
         "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
     ).split(",")

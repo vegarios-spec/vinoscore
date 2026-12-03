@@ -12,20 +12,20 @@ flowchart TB
     PA <-- "guarda y lee" --> PD
   end
 
-  subgraph OBJ["VERSIÓN OBJETIVO: producción en la nube"]
+  subgraph OBJ["EN LA NUBE: ya real para la base de datos, el inicio de sesión y el hosting"]
     direction TB
-    OE["<b>App móvil nativa de la enóloga</b><br/>Expo / React Native<br/>sin conexión completo + cámara"]
-    OS["<b>Web de Sergio</b><br/>Vercel o Netlify<br/>dominio + HTTPS"]
-    OA["<b>Servicio del modelo</b><br/>API en Render, Railway o Fly.io"]
-    OD[("<b>Base de datos en la nube</b><br/>PostgreSQL (Supabase)<br/>usuarios, roles y respaldos diarios")]
-    OM["Monitoreo de errores<br/>(Sentry)"]
-    OE -- "<b>1 guarda el análisis</b>" --> OD
-    OE -- "<b>2 pide evaluación</b>" --> OA
-    OA -- "<b>3 probabilidad<br/>y semáforo</b>" --> OE
-    OA <-- "lee y guarda<br/>el resultado" --> OD
-    OS -- "<b>4 consulta y decide</b>" --> OD
-    OS -. "regla y simulador" .-> OA
-    OA -.-> OM
+    OE["<b>App de la enóloga y web de Sergio</b><br/>una sola web (PWA) en Vercel, con HTTPS<br/>inicio de sesión con rol, captura sin conexión"]
+    OU["<b>Cuentas y roles</b><br/>Supabase Auth<br/>enóloga, dirección, consulta y admin"]
+    OA["<b>Servicio del modelo</b><br/>API en Render, con HTTPS<br/>valida el JWT y aplica permisos por rol"]
+    OD[("<b>Base de datos en la nube</b><br/>PostgreSQL en Supabase, una sola<br/>reglas por fila (RLS), datos DEMO aparte")]
+    ON["<b>App móvil nativa</b> (fase 2)<br/>Expo / React Native<br/>sin conexión completo + cámara"]
+    OE -- "<b>1 inicia sesión</b>" --> OU
+    OE -- "<b>2 guarda el análisis y<br/>pide evaluación</b> (con su JWT)" --> OA
+    OA -- "<b>3 probabilidad,<br/>semáforo y razones</b>" --> OE
+    OE -- "<b>4 Sergio consulta y decide</b>" --> OA
+    OA <-- "guarda y lee" --> OD
+    OA -. "valida el JWT" .-> OU
+    ON -. "fase 2: usará la misma API" .-> OA
   end
 
   PROTO ~~~ OBJ
@@ -34,7 +34,7 @@ flowchart TB
   classDef api fill:#1B3A57,stroke:#1B3A57,stroke-width:2px,color:#ffffff
   classDef bd fill:#FBF1DD,stroke:#E09F3E,stroke-width:3px,color:#1B3A57
   classDef aux fill:#F4F6F8,stroke:#9AA9B8,stroke-dasharray:4 3,color:#4A5A6A
-  class PE,OE,PS,OS app
+  class PE,OE,PS app
   class PA,OA api
   class PD,OD bd
-  class OM aux
+  class ON,OU aux

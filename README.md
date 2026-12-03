@@ -13,6 +13,32 @@ Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio 
 
 ---
 
+## Pruébalo en línea
+
+> **Estado:** la versión en la nube está programada y probada con pruebas automáticas, pero **todavía no está publicada**. Cuando se publique (pasos en [`docs/despliegue.md`](docs/despliegue.md)), aquí van los enlaces.
+
+| | |
+|---|---|
+| **Web (Vercel, HTTPS)** | _pendiente: se llena al publicar_ |
+| **API y documentación (Render, HTTPS)** | _pendiente_ (`/docs` muestra todos los endpoints) |
+
+**Usuarios de demostración** (la contraseña no está en este repositorio; se entrega aparte al jurado):
+
+| Usuario | Qué puede hacer |
+|---|---|
+| `demo-enologa@vinoscore.demo` | Capturar lotes, análisis y catas DEMO desde el celular |
+| `demo-sergio@vinoscore.demo` | Ver todos los lotes DEMO, decidir y cambiar la regla de decisión |
+
+En la pantalla de entrada, el botón **Probar como enóloga** o **Probar como dirección** rellena el correo; solo falta la contraseña. Las cuentas de demostración **solo ven y crean datos DEMO**: lo que pruebes no toca los datos reales ni la regla de decisión de Sergio.
+
+**Para ver que la base es una sola:** entra como enóloga en el celular y captura un lote; en otro navegador entra como dirección: el lote aparece y puedes decidir. [`docs/prueba_publica.py`](docs/prueba_publica.py) lo comprueba solo y toma capturas.
+
+> Si el primer acceso tarda cerca de un minuto, es normal: el plan gratuito de la API se duerme tras 15 minutos sin uso. Ábrela unos minutos antes de presentar ([cómo evitarlo](docs/despliegue.md#que-la-api-no-se-duerma-el-día-de-la-presentación)).
+
+**Roles:** `enologa` (captura y ve sus lotes), `direccion` (ve todo, decide, cambia la regla), `consulta` (solo lectura: familia) y `admin` (gestiona usuarios).
+
+---
+
 ## Cómo se ve
 
 VinoScore es una herramienta de trabajo: **todo está a la vista**, sin pestañas ni funciones escondidas.
@@ -249,17 +275,21 @@ Si un valor queda fuera del rango normal (percentiles 1 y 99 de los datos), se *
 
 ### Base de datos y migraciones
 
-El esquema se versiona con **Alembic** (`alembic/versions/`): `0001` es el esquema anterior y `0002` agrega el modelo de datos ampliado y el código de trazabilidad. La API aplica las migraciones pendientes al arrancar; también se pueden correr a mano con `alembic upgrade head`. Una base creada antes de Alembic se reconoce y se actualiza sin perder datos. Estructura completa y diagrama entidad-relación: [`docs/modelo_datos.md`](docs/modelo_datos.md).
+El esquema se versiona con **Alembic** (`alembic/versions/`): `0001` es el esquema anterior, `0002` agrega el modelo de datos ampliado y el código de trazabilidad, y `0003` agrega el usuario que creó cada registro y las reglas por fila (RLS) de PostgreSQL. La API aplica las migraciones pendientes al arrancar; también se pueden correr a mano con `alembic upgrade head`. Una base creada antes de Alembic se reconoce y se actualiza sin perder datos. Estructura completa y diagrama entidad-relación: [`docs/modelo_datos.md`](docs/modelo_datos.md).
 
 ### Pasar a PostgreSQL
 
-La API usa SQLAlchemy, así que basta con cambiar la variable de entorno (ver `.env.example`) e instalar el controlador:
+El controlador (`psycopg`) ya viene en `requirements.txt`. Basta con definir la variable de entorno; la cadena que da Supabase (`postgresql://…`) se acepta tal cual:
 
 ```
-DATABASE_URL=postgresql+psycopg://usuario:clave@servidor:5432/vinoscore
+DATABASE_URL=postgresql://postgres.<referencia>:<clave>@aws-0-<región>.pooler.supabase.com:5432/postgres
 ```
 
-Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
+Todo el proceso (Supabase, Render, Vercel, variables y respaldos): [`docs/despliegue.md`](docs/despliegue.md).
+
+### Inicio de sesión y roles
+
+Con `SUPABASE_URL` definida, la API exige un JWT de Supabase Auth en cada petición, aplica los permisos por rol y toma `capturado_por`, `quien` y `catador` de la cuenta. **Sin** `SUPABASE_URL` (computadora local) todo funciona abierto, como antes; con `ENTORNO=produccion` la API se niega a arrancar sin inicio de sesión. Las cuentas se crean con `python -m api.crear_usuario` o, ya dentro de la web, desde *Administrar usuarios*.
 
 ## Documentación
 
@@ -267,6 +297,7 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 - [`docs/contexto_sergio.md`](docs/contexto_sergio.md): lo que dijo Sergio en sus dos videos (su finca, qué pidió y qué hay que registrar). Léelo primero.
 - [`docs/modelo_datos.md`](docs/modelo_datos.md): todo lo que guarda la base de datos (diagrama entidad-relación), el código de trazabilidad y las migraciones.
 - [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso, y el recorrido de un lote de la vendimia a la decisión.
+- [`docs/despliegue.md`](docs/despliegue.md): cómo publicar en la nube (Supabase, Render, Vercel), qué variable va en qué panel, respaldos y límites de los planes gratuitos.
 - [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md): qué falta para una aplicación completa y qué hay que conseguir.
 - [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md): guías para probar con lector de pantalla (NVDA y TalkBack) y con un teléfono real.
 - [`docs/pendientes.md`](docs/pendientes.md): lo que falta hacer y lo que falta saber.

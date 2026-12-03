@@ -33,3 +33,6 @@ npm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Respaldos con datos reales
+respaldos/

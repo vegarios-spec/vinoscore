@@ -272,6 +272,16 @@ def avanzar_etapa(lote: Lote, etapa: str | None, fecha: datetime, responsable: s
     return evento
 
 
+def _consecutivo_ocupado(db: Session, objetos: list) -> bool:
+    """¿Alguno de los lotes nuevos pidió un código de trazabilidad que ya existe en la base?"""
+    for o in objetos:
+        lote = o if isinstance(o, Lote) else getattr(o, "lote", None)
+        codigo = getattr(lote, "codigo_trazabilidad", None)
+        if codigo and db.scalars(select(Lote.id).where(Lote.codigo_trazabilidad == codigo)).first() is not None:
+            return True
+    return False
+
+
 def guardar_con_codigo(db: Session, construir) -> list:
     """Guarda lo que arma `construir(db)`; si dos capturas piden el mismo consecutivo a la vez,
     la restricción única de la base lo detecta y se vuelve a intentar con el siguiente."""
@@ -283,6 +293,8 @@ def guardar_con_codigo(db: Session, construir) -> list:
             return objetos
         except IntegrityError as e:
             db.rollback()
-            if "codigo_trazabilidad" not in str(e.orig).lower():
+            # El motor reporta solo UNA restricción violada: si el lote usa su código de trazabilidad como
+            # nombre, puede avisar de "codigo" en vez de "codigo_trazabilidad". Por eso se comprueba directo.
+            if "codigo_trazabilidad" not in str(e.orig).lower() and not _consecutivo_ocupado(db, objetos):
                 raise
     raise HTTPException(503, "No se pudo asignar el código de trazabilidad. Intenta de nuevo.")

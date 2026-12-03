@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -168,7 +168,14 @@ def _fecha_local(fecha: datetime | None) -> datetime:
 
 # --------------------------------------------------------------------- datos
 @app.get("/salud", tags=["general"])
-def salud():
+def salud(base: bool = False, db: Session = Depends(get_db)):
+    """Para el ping de "mantener despierto". Con ?base=1 también toca la base de datos (así el plan
+    gratuito de Supabase cuenta actividad y no la pausa por inactividad)."""
+    if base:
+        try:
+            db.execute(text("SELECT 1"))
+        except Exception as e:
+            raise HTTPException(503, "La base de datos no responde.") from e
     return {"estado": "ok", "version_modelo": sm.version_modelo()}
 
 

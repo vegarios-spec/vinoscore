@@ -21,9 +21,11 @@ COPY modelo ./modelo
 COPY data ./data
 COPY --from=web /web/dist ./web/dist
 
-# La base de datos vive en un volumen para que no se pierda al reiniciar.
+# Solo para correr en una computadora: la base vive en un volumen. En la nube (Render) se sobrescribe
+# con DATABASE_URL (PostgreSQL de Supabase) desde el panel del hosting.
 ENV DATABASE_URL=sqlite:////datos/vinoscore.db
 VOLUME /datos
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m api.sembrar_demo --solo-si-vacio && uvicorn api.main:app --host 0.0.0.0 --port 8000"]
+# Render (y otros) indican el puerto en $PORT; en local queda el 8000.
+CMD ["sh", "-c", "python -m api.sembrar_demo --solo-si-vacio && uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
