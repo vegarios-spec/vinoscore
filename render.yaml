@@ -1,0 +1,24 @@
+# Render Blueprint: la API (con el Dockerfile). Las variables con `sync: false` se escriben a mano en el
+# panel de Render (Environment): NUNCA se ponen aquí ni en el repositorio.
+services:
+  - type: web
+    name: vinoscore-api
+    runtime: docker
+    plan: free
+    region: virginia            # el mismo continente que el proyecto de Supabase (East US)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /salud
+    autoDeploy: false           # se despliega a propósito (Manual Deploy), no con cada push
+    envVars:
+      - key: ENTORNO
+        value: produccion       # con esto la API no arranca si falta el inicio de sesión
+      - key: AUTH_MODE
+        value: supabase
+      - key: DATABASE_URL       # cadena del "Session pooler" de Supabase
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY   # solo en el servidor
+        sync: false
+      - key: CORS_ORIGINS       # la URL de la web en Vercel, sin diagonal final
+        sync: false

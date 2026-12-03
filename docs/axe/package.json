@@ -1,0 +1,14 @@
+{
+  "name": "vinoscore-axe",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Revision de accesibilidad con axe (solo pruebas; no se publica)",
+  "scripts": {
+    "axe": "node axe.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "playwright": "^1.65.2"
+  }
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { api } from "../api";
 import type { Configuracion, FilaPerilla, Perilla } from "../tipos";
+import { usePermisos } from "../permisos";
 import { Boton } from "../ui";
 import { leerPesos, num, peso, pesosCampo } from "../util";
 
@@ -94,10 +95,18 @@ function Grafica({
             >
               <title>{etiqueta}</title>
               <rect className="foco" x={M.i + i * slot + 0.5} y={M.s + 0.5} width={slot - 1} height={alto + M.b - 1} fill="transparent" />
-              <rect
-                x={x} y={yy} width={bw} height={Math.max(M.s + alto - yy, 1)}
-                fill={esSel ? "var(--texto)" : esRec ? "var(--suave)" : "var(--linea-fuerte)"}
-              />
+              {esRec && !esSel ? (
+                // Más barato: barra hueca con contorno del color del texto, distinta de las grises sin usar color.
+                <rect
+                  x={x + 0.75} y={yy + 0.75} width={bw - 1.5} height={Math.max(M.s + alto - yy - 1.5, 1)}
+                  fill="var(--superficie)" stroke="var(--texto)" strokeWidth={1.5}
+                />
+              ) : (
+                <rect
+                  x={x} y={yy} width={bw} height={Math.max(M.s + alto - yy, 1)}
+                  fill={esSel ? "var(--texto)" : "var(--linea-fuerte)"}
+                />
+              )}
               {i % 2 === 1 && (
                 <text x={x + bw / 2} y={H - 8} textAnchor="middle" fontSize={10.5} fill={esSel ? "var(--texto)" : "var(--suave)"} fontWeight={esSel ? 600 : 400}>
                   {num(f.umbral, 2)}
@@ -110,7 +119,7 @@ function Grafica({
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-suave">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block size-2.5 bg-texto" />Umbral elegido</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block size-2.5 bg-suave" />Más barato</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block size-2.5 border border-texto bg-superficie" />Más barato</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="inline-block h-0.5 w-2.5 bg-texto" />Regla activa</span>
       </figcaption>
     </figure>
@@ -167,6 +176,7 @@ export function Regla({ onConfigCambia }: { onConfigCambia: (c: Configuracion) =
   const [errorCfg, setErrorCfg] = useState<string | null>(null);
   const [errorCalc, setErrorCalc] = useState<string | null>(null);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
+  const { decidir: puedeCambiar } = usePermisos();
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -343,11 +353,12 @@ export function Regla({ onConfigCambia }: { onConfigCambia: (c: Configuracion) =
               !errorCalc && <p role="status" className="text-sm text-suave">Calculando…</p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <Boton disabled={guardando || !costosValidos || umbral === null || yaActiva} onClick={activar}>
+              <Boton disabled={!puedeCambiar || guardando || !costosValidos || umbral === null || yaActiva} onClick={activar}>
                 {yaActiva ? "Esta regla ya está activa" : umbral !== null ? `Activar umbral ${num(umbral, 2)}` : "Activar"}
               </Boton>
               <p role="status" className="text-sm text-verde">{mensaje}</p>
             </div>
+            {!puedeCambiar && <p className="mt-2 text-sm text-suave">Solo la dirección puede cambiar la regla de decisión.</p>}
             {errorGuardar && <p role="alert" className="mt-2 border-l-2 border-rojo pl-3 text-sm font-medium">{errorGuardar}</p>}
             {data && <p className="mt-2 text-xs text-suave">{data.nota}</p>}
           </div>

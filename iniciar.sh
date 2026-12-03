@@ -2,7 +2,7 @@
 # Instala (si hace falta) y arranca VinoScore completo con un solo comando.
 #   ./iniciar.sh                # normal
 #   PUERTO=9000 ./iniciar.sh    # otro puerto
-#   SIN_DEMO=1 ./iniciar.sh     # sin datos de demostración
+#   SIN_DEMO=1 ./iniciar.sh     # sin datos de demostración (SIN_DEMO=0 o vacío: con demo)
 #   RECONSTRUIR=1 ./iniciar.sh  # volver a compilar la web aunque no haya cambios
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -55,7 +55,7 @@ if [ -n "${RECONSTRUIR:-}" ] || [ -n "$CODIGO_NUEVO" ] || [ ! -f web/dist/index.
   fi
 fi
 
-if [ -z "${SIN_DEMO:-}" ]; then
+if [ -z "${SIN_DEMO:-}" ] || [ "${SIN_DEMO}" = "0" ]; then
   paso "Datos de demostración"
   "$VENV" -m api.sembrar_demo --solo-si-vacio
 fi

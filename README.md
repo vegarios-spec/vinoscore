@@ -1,13 +1,43 @@
 # VinoScore
 
+[![CI](https://github.com/vegarios-spec/vinoscore/actions/workflows/ci.yml/badge.svg)](https://github.com/vegarios-spec/vinoscore/actions/workflows/ci.yml)
+
 **VinoScore estima si un caldo de vino blanco es *prometedor*** (calidad sensorial de 7 o más, en una escala de 0 a 10) a partir de 11 análisis de laboratorio.
 
-Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio formador, **Sergio García**, contador que dirige una bodega. Lo usan dos personas sobre una sola base de datos:
+Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio formador, **Sergio García**, contador con una finca familiar en San Juan, Argentina, que todavía no produce vino. Lo usan dos personas sobre una sola base de datos:
 
 - **La enóloga** captura los análisis de cada lote desde el celular y ve de inmediato si el lote se ve prometedor.
 - **Sergio** decide desde la computadora qué lotes merecen trato premium y ajusta la regla según lo que le cuesta equivocarse.
 
-> ⚠️ **Es un prototipo.** El modelo se entrenó con vinos blancos terminados (tipo Vinho Verde), no con datos de la bodega. Sirve para mostrar cómo funcionaría la herramienta; no debe usarse todavía para decisiones reales. Mira las [limitaciones](#limitaciones).
+> ⚠️ **Es un prototipo.** El modelo se entrenó con vinos blancos terminados (tipo Vinho Verde), no con datos de la finca (todavía no hay). Sirve para mostrar cómo funcionaría la herramienta; no debe usarse todavía para decisiones reales. Mira las [limitaciones](#limitaciones).
+
+---
+
+## Pruébalo en línea
+
+> **Estado:** publicada en planes gratuitos (Supabase, Render, Vercel). La API gratuita se duerme tras 15 min sin uso y tarda ~1 min en despertar: abre primero el enlace de salud (ver [`docs/despliegue.md`](docs/despliegue.md)).
+
+| | |
+|---|---|
+| **Web (Vercel, HTTPS)** | https://vinoscore.vercel.app |
+| **API y documentación (Render, HTTPS)** | https://vinoscore-api.onrender.com (`/docs` muestra todos los endpoints; `/salud?base=1` para despertarla) |
+
+**Usuarios de demostración** (la contraseña no está en este repositorio; se entrega aparte al jurado):
+
+| Usuario | Qué puede hacer |
+|---|---|
+| `demo-enologa@vinoscore.demo` | Capturar lotes, análisis y catas DEMO desde el celular |
+| `demo-sergio@vinoscore.demo` | Ver todos los lotes DEMO, decidir y cambiar la regla de decisión |
+
+**Verificado en la URL pública** (2 de diciembre de 2026, con Playwright: [`docs/prueba_publica.py`](docs/prueba_publica.py)): la enóloga demo captura un lote DEMO desde un celular simulado; Sergio demo, desde otro navegador, lo ve y lo aprueba como Premium; la decisión sigue ahí tras recargar y la enóloga no tiene botones de decisión. Capturas en [`docs/capturas/`](docs/capturas/) (`publica_*.png`).
+
+En la pantalla de entrada, el botón **Probar como enóloga** o **Probar como dirección** rellena el correo; solo falta la contraseña. Las cuentas de demostración **solo ven y crean datos DEMO**: lo que pruebes no toca los datos reales ni la regla de decisión de Sergio.
+
+**Para ver que la base es una sola:** entra como enóloga en el celular y captura un lote; en otro navegador entra como dirección: el lote aparece y puedes decidir. [`docs/prueba_publica.py`](docs/prueba_publica.py) lo comprueba solo y toma capturas.
+
+> Si el primer acceso tarda cerca de un minuto, es normal: el plan gratuito de la API se duerme tras 15 minutos sin uso. Ábrela unos minutos antes de presentar ([cómo evitarlo](docs/despliegue.md#que-la-api-no-se-duerma-el-día-de-la-presentación)).
+
+**Roles:** `enologa` (captura y ve sus lotes), `direccion` (ve todo, decide, cambia la regla), `consulta` (solo lectura: familia) y `admin` (gestiona usuarios).
 
 ---
 
@@ -45,7 +75,7 @@ Una sola pantalla con tres zonas:
 |---|---|
 | ![Ficha con el simulador](docs/capturas/sergio-2-ficha.png)<br>**Simulador:** mover alcohol, densidad o cloruros y ver cómo cambiaría la probabilidad | ![Modo claro](docs/capturas/sergio-3-claro.png)<br>**Modo claro:** la misma pantalla |
 
-*Los lotes `DEMO-xx` son datos de demostración: vinos reales del conjunto de pruebas del modelo, no lotes de la bodega.*
+*Los lotes `DEMO-xx` son datos de demostración: vinos reales del conjunto de pruebas del modelo, no lotes de la finca.*
 
 ---
 
@@ -81,8 +111,8 @@ Opciones: `.\iniciar.ps1 -SinDemo` (sin datos de demostración), `-Puerto 9000`,
 
 | Forma | Comando | Estado |
 |---|---|---|
-| Docker | `docker compose up --build` | ⚠️ Incluido, **sin probar** (la máquina de desarrollo no tenía Docker) |
-| Make | `make iniciar` | ⚠️ Incluido, **sin probar** (la máquina de desarrollo no tenía `make`) |
+| Docker | `docker compose up --build` | ⚠️ **Sin probar todavía.** El CI lo prueba en cada push (trabajo `docker`: construye, arranca y consulta `/docs` y `/lotes`), pero **aún no ha corrido**. La máquina de desarrollo no puede usar Docker (virtualización apagada y sin WSL 2). Este aviso se quita cuando el CI pase |
+| Make | `make iniciar` (también `make pruebas`, `make web`, `make demo`) | Probado a mano en Windows 11 con GNU Make 4.4.1. En Ubuntu lo prueba el CI (trabajo `iniciar`) pero **aún no ha corrido**; en Mac, sin probar. Ojo: `make limpiar` borra también `vinoscore.db` |
 | Modo desarrollo | `uvicorn api.main:app --reload` y, en otra terminal, `cd web && npm run dev` (<http://localhost:5173>) | Probado |
 
 ### Probarlo desde el celular
@@ -98,6 +128,19 @@ Con el servidor corriendo, abre `http://<IP de tu computadora>:8000` en el celul
 
 50 pruebas: predicción y semáforo, razones, regla de decisión (costo por umbral), validación de datos y los endpoints. Usan una base de datos temporal, nunca la real.
 
+**Integración continua (CI).** En cada push y pull request, GitHub Actions (`.github/workflows/ci.yml`) corre, sin depender de ninguna computadora en particular:
+
+| Trabajo | Qué prueba |
+|---|---|
+| `api` | Las 200 pruebas de pytest (Ubuntu, Python 3.12) |
+| `web` | `tsc --noEmit` y `npm run build` (Node 20) |
+| `docker` | `docker compose up --build`, espera a `/docs` y comprueba que `/lotes` responda 200 |
+| `iniciar` | `./iniciar.sh` (Ubuntu y macOS) y `make iniciar` (Ubuntu): la web y `/lotes` deben responder |
+| `interfaz` | La prueba de interfaz con Playwright, contra una base de prueba (`prueba.db`, nunca `vinoscore.db`) |
+| `accesibilidad` | axe (`@axe-core/playwright`) en las pantallas de la enóloga y de Sergio, en tema oscuro y claro; falla solo con problemas *serious* o *critical* |
+
+Lo que ninguna máquina automática puede revisar (lector de pantalla y teléfono real) está en [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md).
+
 **Prueba de la interfaz** (Playwright, con la API corriendo y la web compilada):
 
 ```bash
@@ -105,7 +148,7 @@ python docs/prueba_interfaz.py http://localhost:8000            # todo
 python docs/prueba_interfaz.py http://localhost:8000 --solo tema # tema | sergio | enologa
 ```
 
-Revisa el tema oscuro y claro, que no haya esquinas redondas, la regla de decisión, filtros, ficha, simulador, decisiones, la captura con Enter y rangos, el modo sin conexión y que nada desborde a 390 px. **Guarda lotes y decisiones de prueba:** úsala con una base de demostración, nunca con la de la bodega.
+Revisa el tema oscuro y claro, que no haya esquinas redondas, la regla de decisión, filtros, ficha, simulador, decisiones, la captura con Enter y rangos, el modo sin conexión y que nada desborde a 390 px. **Guarda lotes y decisiones de prueba:** úsala con una base de demostración, nunca con una base que tenga datos reales de la finca.
 
 ### Reentrenar el modelo
 
@@ -217,9 +260,13 @@ vinoscore/
 
 | Método | Ruta | Para qué |
 |---|---|---|
-| `POST` | `/analisis` | Guarda el análisis, corre el modelo y devuelve probabilidad, semáforo y 3 razones |
+| `POST` | `/analisis` | Guarda el análisis (crea el lote con su código de trazabilidad si es nuevo). Con las 11 variables del modelo corre el modelo y devuelve probabilidad, semáforo y 3 razones; si faltan, lo guarda «sin evaluación» |
+| `POST` | `/catas` | Registra la cata de un lote (9 atributos de 1 a 5 y calificación global de 0 a 10) |
+| `GET` | `/lotes/trazabilidad/{codigo}` | Busca un lote por su código de trazabilidad (el del QR) |
+| `POST` | `/lotes/{id}/eventos`, `/lotes/{id}/almacenamiento` | Etapas del proceso y condiciones de guarda (todavía sin pantalla) |
+| `GET` | `/catalogos` | Listas para armar las pantallas: etapas, atributos de cata, otros análisis, variedades |
 | `GET` | `/lotes` | Lista los lotes por probabilidad (filtros: `desde`, `hasta`, `tanque`, `semaforo`) |
-| `GET` | `/lotes/{id}` | Ficha del lote |
+| `GET` | `/lotes/{id}` | Ficha del lote, con su historia (proceso, análisis, catas, decisiones) |
 | `POST` | `/decisiones` | Premium / Mandar a cata / Estándar, con comentario |
 | `GET` `PUT` | `/configuracion` | Umbral activo y los dos costos |
 | `GET` | `/perilla` | Costo esperado por umbral y recomendación |
@@ -228,21 +275,34 @@ vinoscore/
 
 Si un valor queda fuera del rango normal (percentiles 1 y 99 de los datos), se **guarda de todos modos** y se manda una advertencia. La documentación completa está en `/docs`.
 
+### Base de datos y migraciones
+
+El esquema se versiona con **Alembic** (`alembic/versions/`): `0001` es el esquema anterior, `0002` agrega el modelo de datos ampliado y el código de trazabilidad, y `0003` agrega el usuario que creó cada registro y las reglas por fila (RLS) de PostgreSQL. La API aplica las migraciones pendientes al arrancar; también se pueden correr a mano con `alembic upgrade head`. Una base creada antes de Alembic se reconoce y se actualiza sin perder datos. Estructura completa y diagrama entidad-relación: [`docs/modelo_datos.md`](docs/modelo_datos.md).
+
 ### Pasar a PostgreSQL
 
-La API usa SQLAlchemy, así que basta con cambiar la variable de entorno (ver `.env.example`) e instalar el controlador:
+El controlador (`psycopg`) ya viene en `requirements.txt`. Basta con definir la variable de entorno; la cadena que da Supabase (`postgresql://…`) se acepta tal cual:
 
 ```
-DATABASE_URL=postgresql+psycopg://usuario:clave@servidor:5432/vinoscore
+DATABASE_URL=postgresql://postgres.<referencia>:<clave>@aws-0-<región>.pooler.supabase.com:5432/postgres
 ```
 
-Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
+Todo el proceso (Supabase, Render, Vercel, variables y respaldos): [`docs/despliegue.md`](docs/despliegue.md).
+
+### Inicio de sesión y roles
+
+Con `SUPABASE_URL` definida, la API exige un JWT de Supabase Auth en cada petición, aplica los permisos por rol y toma `capturado_por`, `quien` y `catador` de la cuenta. **Sin** `SUPABASE_URL` (computadora local) todo funciona abierto, como antes; con `ENTORNO=produccion` la API se niega a arrancar sin inicio de sesión. Las cuentas se crean con `python -m api.crear_usuario` o, ya dentro de la web, desde *Administrar usuarios*.
 
 ## Documentación
 
 - [`docs/arquitectura.md`](docs/arquitectura.md): diagrama de la arquitectura del prototipo y de la versión objetivo.
-- [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso.
+- [`docs/contexto_sergio.md`](docs/contexto_sergio.md): lo que dijo Sergio en sus dos videos (su finca, qué pidió y qué hay que registrar). Léelo primero.
+- [`docs/modelo_datos.md`](docs/modelo_datos.md): todo lo que guarda la base de datos (diagrama entidad-relación), el código de trazabilidad y las migraciones.
+- [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso, y el recorrido de un lote de la vendimia a la decisión.
+- [`docs/despliegue.md`](docs/despliegue.md): cómo publicar en la nube (Supabase, Render, Vercel), qué variable va en qué panel, respaldos y límites de los planes gratuitos.
 - [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md): qué falta para una aplicación completa y qué hay que conseguir.
+- [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md): guías para probar con lector de pantalla (NVDA y TalkBack) y con un teléfono real.
+- [`docs/pendientes.md`](docs/pendientes.md): lo que falta hacer y lo que falta saber.
 
 ---
 
@@ -250,12 +310,12 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 
 Lee esto antes de confiar en un resultado:
 
-- **El modelo no conoce tu bodega.** Se entrenó con vino blanco *terminado* tipo Vinho Verde. Falta validarlo con **caldos en proceso** y con **datos propios de la bodega**; podría equivocarse mucho con otras uvas, regiones o etapas.
-- **Los análisis de la bodega pueden no coincidir.** Si el laboratorio no mide alguna de las 11 variables, o las mide con otro método o unidades, hay que reentrenar.
+- **El modelo no conoce la finca.** Se entrenó con vino blanco *terminado* tipo Vinho Verde. Falta validarlo con **caldos en proceso** y, cuando haya datos propios de la finca, con esos datos; podría equivocarse mucho con otras uvas, regiones o etapas.
+- **Los análisis de la finca pueden no coincidir.** Si el laboratorio no mide alguna de las 11 variables, o las mide con otro método o unidades, hay que reentrenar.
 - **Encuentra pocos vinos buenos con la regla inicial** (recall de 38 %). Para no perder candidatos conviene el modo *Filtro a cata*, a costa de catar más.
 - **Las probabilidades no están calibradas.** "71 de cada 100" es una estimación del modelo; no se ha comprobado que 71 de cada 100 lotes así resulten buenos en la realidad.
 - **Las razones son aproximadas** (ver arriba).
-- **La regla de decisión usa los vinos de prueba del modelo**, donde 21 de cada 100 son buenos. En la bodega esa proporción puede ser distinta, y entonces el umbral óptimo también.
+- **La regla de decisión usa los vinos de prueba del modelo**, donde 21 de cada 100 son buenos. En la finca esa proporción puede ser distinta, y entonces el umbral óptimo también.
 - **Es un prototipo:** no hay inicio de sesión (el rol se elige con un botón), la base de datos es un archivo SQLite de un solo usuario, y el modo sin conexión es básico (guarda y reenvía capturas; no guarda las fichas para consultarlas sin red).
 - **"Calidad ≥ 7" es el criterio del equipo**, no necesariamente el de Sergio.
 - El **orden de captura** de los análisis es una propuesta, por confirmar con la enóloga.
