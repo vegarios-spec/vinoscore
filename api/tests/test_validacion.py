@@ -46,10 +46,15 @@ def test_datos_imposibles_se_rechazan(client, captura, cambio):
     assert client.get("/lotes").json() == []  # no se guardó nada
 
 
-def test_falta_una_variable(client, captura):
+def test_falta_una_variable_se_guarda_sin_evaluar(client, captura):
+    """Antes se rechazaba (422). Ahora se guarda igual y queda "sin evaluación" (ver
+    test_analisis_incompleto.py): el modelo sigue exigiendo las 11, pero la captura no se pierde."""
     cuerpo = captura()
     del cuerpo["sulphates"]
-    assert client.post("/analisis", json=cuerpo).status_code == 422
+    r = client.post("/analisis", json=cuerpo)
+    assert r.status_code == 201
+    assert r.json()["evaluado"] is False
+    assert r.json()["mensaje_evaluacion"] == "Sin evaluación: falta 1 variable del modelo"
 
 
 def test_misma_captura_no_se_duplica(client, captura):

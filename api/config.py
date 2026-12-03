@@ -32,3 +32,14 @@ COSTO_BUENO_PERDIDO_INICIAL = float(os.getenv("COSTO_BUENO_PERDIDO_INICIAL", "15
 
 # Límite inferior fijo del semáforo amarillo.
 LIMITE_AMARILLO = 0.3
+
+# ---------------------------------------------------------------- trazabilidad
+# Código de trazabilidad de cada lote. Sergio todavía no confirma cómo nombra sus lotes,
+# por eso todo esto se puede cambiar sin tocar el código (ver docs/modelo_datos.md).
+#   {valle}-{anada}-{variedad}-{melga}-{n}  ->  TUL-27-MAL-M03-001
+# {n} (el consecutivo) es obligatorio y va al final; las demás partes se pueden quitar o reordenar.
+TRAZ_FORMATO = os.getenv("TRAZ_FORMATO", "{valle}-{anada}-{variedad}-{melga}-{n}")
+TRAZ_VALLE = os.getenv("TRAZ_VALLE", "TUL").strip().upper()           # código de valle de los lotes nuevos
+TRAZ_REGION = os.getenv("TRAZ_REGION", "Valle del Tulum").strip()     # región de los lotes nuevos
+TRAZ_ANCHO_N = int(os.getenv("TRAZ_ANCHO_N", "3"))                    # dígitos del consecutivo
+TRAZ_VARIEDADES = os.getenv("TRAZ_VARIEDADES", "")                    # JSON: {"Malbec": "MAL", ...}

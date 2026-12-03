@@ -31,6 +31,10 @@ def get_db():
 
 
 def crear_tablas(bind=None) -> None:
+    """Crea las tablas directamente desde los modelos, sin migraciones.
+
+    Solo para pruebas rápidas. La API y `sembrar_demo` usan `migraciones.preparar_base()`.
+    """
     from . import models  # noqa: F401  (registra las tablas)
 
     Base.metadata.create_all(bind or engine)

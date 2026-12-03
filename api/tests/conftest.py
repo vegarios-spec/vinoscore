@@ -46,3 +46,16 @@ def captura():
         return {"codigo": codigo, "tanque": "T-01", "capturado_por": "Enóloga",
                 **(vino or VINO_NORMAL), **extra}
     return _hacer
+
+
+# Un vino al que le faltan 3 de las 11 variables del modelo (no se puede evaluar).
+VARIABLES_FALTANTES = ("density", "alcohol", "pH")
+
+
+@pytest.fixture()
+def captura_incompleta():
+    """Cuerpo de POST /analisis sin densidad, alcohol ni pH."""
+    def _hacer(codigo="L-INC", **extra):
+        vino = {k: v for k, v in VINO_NORMAL.items() if k not in VARIABLES_FALTANTES}
+        return {"codigo": codigo, "tanque": "T-01", "capturado_por": "Enóloga", **vino, **extra}
+    return _hacer

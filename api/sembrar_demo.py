@@ -17,14 +17,18 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from . import config, servicio_modelo as sm
-from .db import SessionLocal, crear_tablas
+from .db import SessionLocal
 from .main import obtener_config
+from .migraciones import preparar_base
 from .models import Analisis, Decision, Lote, Prediccion
+from .servicio_lotes import nuevo_lote
 from .variables import ORDEN_MODELO
 
 N_LOTES = 30
 TANQUES = ["T-01", "T-02", "T-03", "T-04", "T-05", "T-06"]
 ENOLOGA = "Enóloga (demo)"
+REGION_DEMO = "base pública"
+VALLE_DEMO = "BPU"  # código de valle de los lotes de demostración: BPU-00-XXX-M00-001
 
 
 def muestra_de_prueba(semilla: int = 7) -> pd.DataFrame:
@@ -67,8 +71,13 @@ def sembrar(db=None) -> int:
             # Repartidos en las últimas 3 semanas, de lunes a sábado, horario de laboratorio.
             fecha = ahora - timedelta(days=rng.randint(0, 20), hours=rng.randint(0, 6),
                                       minutes=rng.randint(0, 59))
-            lote = Lote(codigo=f"DEMO-{i + 1:02d}", tanque=rng.choice(TANQUES),
-                        fecha=fecha, es_demo=True)
+            # Identidad de la demo: blanco, añada desconocida, región "base pública".
+            lote = nuevo_lote(
+                db, codigo=f"DEMO-{i + 1:02d}", tanque=rng.choice(TANQUES), variedad=None, anada=None,
+                melga=None, region=REGION_DEMO, tipo_vino="blanco", estilo=None, destino=None,
+                etapa=None, responsable=ENOLOGA, fecha=fecha, es_demo=True, valle=VALLE_DEMO)
+            db.add(lote)
+            db.flush()  # para que el siguiente lote vea el consecutivo ya usado
             r = sm.evaluar(valores, umbral)
             analisis = Analisis(lote=lote, capturado_por=ENOLOGA, fecha=fecha, **valores)
             analisis.prediccion = Prediccion(
@@ -90,6 +99,7 @@ def sembrar(db=None) -> int:
         for lote, decision, comentario in ejemplos:
             db.add(Decision(lote_id=lote.id, decision=decision, quien="Sergio (demo)",
                             comentario=comentario,
+                            version_modelo=lote.analisis[-1].prediccion.version_modelo,
                             fecha=min(lote.fecha + timedelta(days=1), ahora)))
         db.commit()
         return len(lotes)
@@ -104,7 +114,7 @@ def main() -> None:
                         help="No hace nada si la base de datos ya tiene lotes (útil al arrancar).")
     args = parser.parse_args()
 
-    crear_tablas()
+    preparar_base()
     if args.solo_si_vacio:
         with SessionLocal() as db:
             if db.query(Lote).count() > 0:
