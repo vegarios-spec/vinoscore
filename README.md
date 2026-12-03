@@ -2,12 +2,12 @@
 
 **VinoScore estima si un caldo de vino blanco es *prometedor*** (calidad sensorial de 7 o más, en una escala de 0 a 10) a partir de 11 análisis de laboratorio.
 
-Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio formador, **Sergio García**, contador que dirige una bodega. Lo usan dos personas sobre una sola base de datos:
+Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio formador, **Sergio García**, contador con una finca familiar en San Juan, Argentina, que todavía no produce vino. Lo usan dos personas sobre una sola base de datos:
 
 - **La enóloga** captura los análisis de cada lote desde el celular y ve de inmediato si el lote se ve prometedor.
 - **Sergio** decide desde la computadora qué lotes merecen trato premium y ajusta la regla según lo que le cuesta equivocarse.
 
-> ⚠️ **Es un prototipo.** El modelo se entrenó con vinos blancos terminados (tipo Vinho Verde), no con datos de la bodega. Sirve para mostrar cómo funcionaría la herramienta; no debe usarse todavía para decisiones reales. Mira las [limitaciones](#limitaciones).
+> ⚠️ **Es un prototipo.** El modelo se entrenó con vinos blancos terminados (tipo Vinho Verde), no con datos de la finca (todavía no hay). Sirve para mostrar cómo funcionaría la herramienta; no debe usarse todavía para decisiones reales. Mira las [limitaciones](#limitaciones).
 
 ---
 
@@ -45,7 +45,7 @@ Una sola pantalla con tres zonas:
 |---|---|
 | ![Ficha con el simulador](docs/capturas/sergio-2-ficha.png)<br>**Simulador:** mover alcohol, densidad o cloruros y ver cómo cambiaría la probabilidad | ![Modo claro](docs/capturas/sergio-3-claro.png)<br>**Modo claro:** la misma pantalla |
 
-*Los lotes `DEMO-xx` son datos de demostración: vinos reales del conjunto de pruebas del modelo, no lotes de la bodega.*
+*Los lotes `DEMO-xx` son datos de demostración: vinos reales del conjunto de pruebas del modelo, no lotes de la finca.*
 
 ---
 
@@ -105,7 +105,7 @@ python docs/prueba_interfaz.py http://localhost:8000            # todo
 python docs/prueba_interfaz.py http://localhost:8000 --solo tema # tema | sergio | enologa
 ```
 
-Revisa el tema oscuro y claro, que no haya esquinas redondas, la regla de decisión, filtros, ficha, simulador, decisiones, la captura con Enter y rangos, el modo sin conexión y que nada desborde a 390 px. **Guarda lotes y decisiones de prueba:** úsala con una base de demostración, nunca con la de la bodega.
+Revisa el tema oscuro y claro, que no haya esquinas redondas, la regla de decisión, filtros, ficha, simulador, decisiones, la captura con Enter y rangos, el modo sin conexión y que nada desborde a 390 px. **Guarda lotes y decisiones de prueba:** úsala con una base de demostración, nunca con una base que tenga datos reales de la finca.
 
 ### Reentrenar el modelo
 
@@ -241,6 +241,7 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 ## Documentación
 
 - [`docs/arquitectura.md`](docs/arquitectura.md): diagrama de la arquitectura del prototipo y de la versión objetivo.
+- [`docs/contexto_sergio.md`](docs/contexto_sergio.md): lo que dijo Sergio en sus dos videos (su finca, qué pidió y qué hay que registrar). Léelo primero.
 - [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso.
 - [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md): qué falta para una aplicación completa y qué hay que conseguir.
 
@@ -250,12 +251,12 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 
 Lee esto antes de confiar en un resultado:
 
-- **El modelo no conoce tu bodega.** Se entrenó con vino blanco *terminado* tipo Vinho Verde. Falta validarlo con **caldos en proceso** y con **datos propios de la bodega**; podría equivocarse mucho con otras uvas, regiones o etapas.
-- **Los análisis de la bodega pueden no coincidir.** Si el laboratorio no mide alguna de las 11 variables, o las mide con otro método o unidades, hay que reentrenar.
+- **El modelo no conoce la finca.** Se entrenó con vino blanco *terminado* tipo Vinho Verde. Falta validarlo con **caldos en proceso** y, cuando haya datos propios de la finca, con esos datos; podría equivocarse mucho con otras uvas, regiones o etapas.
+- **Los análisis de la finca pueden no coincidir.** Si el laboratorio no mide alguna de las 11 variables, o las mide con otro método o unidades, hay que reentrenar.
 - **Encuentra pocos vinos buenos con la regla inicial** (recall de 38 %). Para no perder candidatos conviene el modo *Filtro a cata*, a costa de catar más.
 - **Las probabilidades no están calibradas.** "71 de cada 100" es una estimación del modelo; no se ha comprobado que 71 de cada 100 lotes así resulten buenos en la realidad.
 - **Las razones son aproximadas** (ver arriba).
-- **La regla de decisión usa los vinos de prueba del modelo**, donde 21 de cada 100 son buenos. En la bodega esa proporción puede ser distinta, y entonces el umbral óptimo también.
+- **La regla de decisión usa los vinos de prueba del modelo**, donde 21 de cada 100 son buenos. En la finca esa proporción puede ser distinta, y entonces el umbral óptimo también.
 - **Es un prototipo:** no hay inicio de sesión (el rol se elige con un botón), la base de datos es un archivo SQLite de un solo usuario, y el modo sin conexión es básico (guarda y reenvía capturas; no guarda las fichas para consultarlas sin red).
 - **"Calidad ≥ 7" es el criterio del equipo**, no necesariamente el de Sergio.
 - El **orden de captura** de los análisis es una propuesta, por confirmar con la enóloga.

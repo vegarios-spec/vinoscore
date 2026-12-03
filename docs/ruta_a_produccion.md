@@ -2,13 +2,13 @@
 
 Lo que falta para pasar de este prototipo a una aplicación completa, y lo que el equipo tiene que conseguir para lograrlo.
 
-> **Regla de este documento:** no se inventan datos de la bodega. Donde falta información hay una pregunta marcada con ❓, y las fechas están como **POR CONFIRMAR**.
+> **Regla de este documento:** no se inventan datos de la finca. Donde falta información hay una pregunta marcada con ❓, y las fechas están como **POR CONFIRMAR**.
 
 ## Dónde estamos hoy
 
 | Ya funciona en el prototipo | Es de mentira o limitado |
 |---|---|
-| Modelo Random Forest, semáforo y 3 razones | El modelo no ha visto datos de la bodega |
+| Modelo Random Forest, semáforo y 3 razones | El modelo no ha visto datos de la finca |
 | Captura móvil con avisos de rango, historial y modo sin conexión básico | Sin inicio de sesión: el rol se elige con un botón |
 | Tablero, ficha, decisiones, regla de decisión, simulador y CSV | Base de datos SQLite local, de un solo usuario |
 | Tablas `lotes`, `analisis`, `predicciones`, `decisiones` y `configuracion` | Los costos de la regla de decisión ($500 y $1,500) son de ejemplo |
@@ -58,7 +58,7 @@ La vista actual de la enóloga (la PWA) sirve como referencia de pantallas y tex
 - **Dominio, HTTPS y CORS:** la variable `CORS_ORIGINS` debe llevar la URL real de la web. HTTPS es obligatorio para instalar la PWA.
 - Variables secretas en el panel del hosting, nunca en el repositorio.
 
-### 5. Modelo con datos de la bodega · L
+### 5. Modelo con datos propios de la finca · L
 
 El paso más importante para que el resultado sea confiable.
 
@@ -67,7 +67,7 @@ El paso más importante para que el resultado sea confiable.
 3. **Versionar el modelo:** la tabla `predicciones` ya guarda `version_modelo`. Falta un registro de versiones (qué datos, qué métricas, quién lo aprobó).
 4. **Comparar contra el actual** antes de cambiarlo (mismos lotes de prueba, mismas métricas).
 5. **Calibración:** revisar que "70 %" signifique que ~70 de cada 100 lotes así salen buenos (curva de calibración y puntaje de Brier; si hace falta, `CalibratedClassifierCV`). Las razones también deberían pasar de aproximadas a **valores SHAP**.
-6. **Revisar la regla de decisión:** hoy usa la proporción de buenos del conjunto de prueba (21 %); con datos de la bodega se recalcula con su proporción real.
+6. **Revisar la regla de decisión:** hoy usa la proporción de buenos del conjunto de prueba (21 %); cuando haya datos propios de la finca se recalcula con su proporción real.
 
 *Opción futura (solo si hiciera falta):* si algún día se necesitara correr el modelo dentro de la app o con mucho volumen, se puede exportar a ONNX y servir desde un lenguaje más rápido (por ejemplo, Rust). Con unos cuantos lotes a la semana no hace falta.
 
@@ -96,15 +96,15 @@ Un **reporte mensual en PDF y Excel** con el impacto en pesos de las decisiones:
 
 Lista de verificación. Cada punto dice **para qué sirve** y **dónde se pone**.
 
-### A. Información de la bodega (preguntar a Sergio)
+### A. Información de la finca (preguntar a Sergio)
 
 - [ ] **Qué análisis mide su laboratorio, con qué unidades y en qué etapa** (mosto, fermentación o vino terminado).
-  - *Sirve para:* saber si las 11 variables del modelo existen en su bodega. Si no mide alguna, hay que reentrenar sin ella; si mide en otra etapa, el modelo actual no aplica igual.
+  - *Sirve para:* saber si las 11 variables del modelo existen en su finca. Si no mide alguna, hay que reentrenar sin ella; si mide en otra etapa, el modelo actual no aplica igual.
   - *Se pone en:* `api/variables.py` (nombres, unidades y orden del formulario) y el reentrenamiento (`modelo/entrenar.py`).
   - ❓ ¿Mide acidez fija, acidez volátil, ácido cítrico, azúcar residual, cloruros, SO₂ libre, SO₂ total, densidad, pH, sulfatos y alcohol? ¿En qué unidades y en qué etapa?
 - [ ] **El historial de lotes:** los análisis y la **calificación de cata** de cada lote, idealmente cientos, en Excel o CSV.
-  - *Sirve para:* reentrenar el modelo con datos de la bodega y medir cuánto acierta.
-  - *Se pone en:* `data/` (por ejemplo `data/lotes_bodega.csv`; **no se sube al repositorio** si tiene datos sensibles: agregarlo a `.gitignore`) y se carga a la tabla `analisis` / `catas`.
+  - *Sirve para:* cuando existan, reentrenar el modelo con datos propios de la finca y medir cuánto acierta.
+  - *Se pone en:* `data/` (por ejemplo `data/lotes_finca.csv`; **no se sube al repositorio** si tiene datos sensibles: agregarlo a `.gitignore`) y se carga a la tabla `analisis` / `catas`.
   - ❓ ¿Cuántos lotes existen? ¿Cómo se calificó cada uno (escala, quién, cuándo)?
 - [ ] **Qué considera él "prometedor".**
   - *Sirve para:* definir la variable que el modelo aprende (`good`). Hoy es "calidad ≥ 7".
@@ -118,7 +118,7 @@ Lista de verificación. Cada punto dice **para qué sirve** y **dónde se pone**
   - *Sirve para:* que la recomendación de umbral refleje su dinero real. Hoy usa $500 y $1,500 de ejemplo.
   - *Se pone en:* pantalla "Regla de decisión" (se guardan en la tabla `configuracion`). Valores iniciales: `COSTO_FALSO_PREMIUM_INICIAL` y `COSTO_BUENO_PERDIDO_INICIAL` en `.env`.
   - ❓ ¿Cuánto le cuesta un falso Premium? ¿Cuánto pierde por un bueno vendido como estándar? ¿Por lote o por botella (y cuántas botellas tiene un lote)?
-- [ ] **Quién captura, cuándo y con qué dispositivo, y si hay internet en la bodega.**
+- [ ] **Quién captura, cuándo y con qué dispositivo, y si hay internet en la finca.**
   - *Sirve para:* decidir qué tan completo debe ser el modo sin conexión y si basta una PWA o hace falta la app nativa.
   - *Se pone en:* decisiones de diseño (no es un archivo).
   - ❓ ¿Quién captura? ¿En qué momento del proceso? ¿Celular Android o iPhone? ¿Hay wifi o datos móviles junto a los tanques?
@@ -146,7 +146,7 @@ Lista de verificación. Cada punto dice **para qué sirve** y **dónde se pone**
 | **Expo:** cuenta y `EXPO_TOKEN` | Compilar la app móvil con EAS | `.env` local y secretos de CI |
 | **Google Play y Apple Developer** (solo si se publica en tiendas) | Distribuir la app | Cuentas del equipo. Son de pago (confirmar precio y requisitos vigentes) |
 | **Sentry:** `SENTRY_DSN` (opcional) | Enterarse de los errores en producción | `.env` y secretos del hosting |
-| **Dominio propio** (opcional) | Una dirección fácil, como `vinoscore.tubodega.mx` | Registro del dominio y configuración DNS en el hosting |
+| **Dominio propio** (opcional) | Una dirección fácil, como `vinoscore.tufinca.mx` | Registro del dominio y configuración DNS en el hosting |
 
 ### C. Material del equipo
 
@@ -158,23 +158,23 @@ Lista de verificación. Cada punto dice **para qué sirve** y **dónde se pone**
 
 ## Parte 3. Calendario sugerido por semanas
 
-Las fechas se llenan cuando el equipo las confirme. El orden está pensado para validar primero lo que más puede cambiar el rumbo (los datos de la bodega).
+Las fechas se llenan cuando el equipo las confirme. El orden está pensado para validar primero lo que más puede cambiar el rumbo (los datos propios de la finca, cuando existan).
 
 La columna "Propuesto" asigna cada tema según los roles del equipo; es una sugerencia, no un acuerdo.
 
 | Semana | Fechas | Qué se hace | Propuesto | Cómo sabemos que terminó |
 |---|---|---|---|---|
 | **1** | POR CONFIRMAR | Reunión con Sergio: resolver las preguntas de la Parte 2-A. Decidir Supabase o Firebase. Crear las cuentas (GitHub, Supabase, hosting). | Francisco (gestión), todo el equipo | Todas las ❓ de la Parte 2-A tienen respuesta o fecha de entrega |
-| **2** | POR CONFIRMAR | Base en la nube: PostgreSQL en Supabase, migraciones con Alembic y respaldos. Cargar el historial de la bodega si ya llegó. | Francisco (arquitectura) y Elias (datos) | La API corre contra Supabase y las 50 pruebas pasan |
+| **2** | POR CONFIRMAR | Base en la nube: PostgreSQL en Supabase, migraciones con Alembic y respaldos. Cargar datos propios de la finca si ya existen. | Francisco (arquitectura) y Elias (datos) | La API corre contra Supabase y las 50 pruebas pasan |
 | **3** | POR CONFIRMAR | Usuarios y permisos: inicio de sesión, roles y reglas por fila. | Francisco | La enóloga no puede ver lo de otros; Sergio ve todo |
 | **4** | POR CONFIRMAR | Publicación: API y web en línea con HTTPS, dominio y CORS. Monitoreo con Sentry. | Francisco | Sergio abre la web desde su casa con su cuenta |
-| **5** | POR CONFIRMAR | Modelo con datos de la bodega: ajustar variables, reentrenar, comparar con el actual, revisar calibración. | Elias | Informe de métricas nuevas vs. actuales, aprobado por el equipo |
+| **5** | POR CONFIRMAR | Modelo con datos propios de la finca: ajustar variables, reentrenar, comparar con el actual, revisar calibración. | Elias | Informe de métricas nuevas vs. actuales, aprobado por el equipo |
 | **6** | POR CONFIRMAR | App móvil nativa: captura, sin conexión completo y cámara. Alinear pantallas con Figma. | Diego (UX/UI) y Francisco | La enóloga captura un lote sin red y se sincroniza solo |
 | **7** | POR CONFIRMAR | Ciclo de aprendizaje (tabla `catas`, métricas mensuales) y reportes en PDF y Excel. Notificaciones. | Elias y Diego | Reporte mensual de ejemplo revisado por Sergio |
 | **8** | POR CONFIRMAR | Calidad y seguridad: pruebas de punta a punta, bitácora, aviso de privacidad (LFPDPPP). Ensayo y material de la presentación. | Todo el equipo | Lista de verificación de entrega completa |
 | **Entrega final** | POR CONFIRMAR | Presentación final. | Todo el equipo | |
 
 **Riesgos que mueven el calendario:**
-- Si el historial de la bodega **no llega a tiempo o son muy pocos lotes**, la semana 5 se reduce a documentar cómo reentrenar y el modelo de este prototipo se sigue presentando como demostración.
+- Si el historial de la finca **no llega a tiempo o son muy pocos lotes**, la semana 5 se reduce a documentar cómo reentrenar y el modelo de este prototipo se sigue presentando como demostración.
 - Si el laboratorio **no mide alguna de las 11 variables**, el reentrenamiento sin ella puede bajar la precisión: se mide en la semana 5.
 - La **app nativa** (semana 6) es lo que más puede crecer. Si el tiempo aprieta, la PWA actual ya cubre captura y modo sin conexión básico.

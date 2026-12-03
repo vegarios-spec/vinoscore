@@ -1,6 +1,6 @@
 # VinoScore: handoff for the next session
 
-Last updated 2026-11-26. Read this first, then `README.md`. It lets a fresh Claude Code session (or a person) continue without re-deriving anything.
+Last updated 2026-11-26. Read this first, then `README.md`, then **`docs/contexto_sergio.md`** (what the partner said in his two videos: his farm, what he asked for, what to record; the prototype's mismatch with his real case is in its section 8). Open items are in `docs/pendientes.md`. It lets a fresh Claude Code session (or a person) continue without re-deriving anything.
 
 - **Project folder:** `C:\Users\Elias\vinoscore` (branch `main`; it is the only branch and the only checkout)
 - **GitHub:** https://github.com/vegarios-spec/vinoscore (public). On 2026-11-26, with the owner's approval, PR #1 (3rd design + review fixes) and PR #2 (`iniciar` rebuilds the web when it changed) were merged into `main`, and their branches (`worktree-rediseno-oscuro`, `ajuste-iniciar`) and the redesign worktree were deleted.
@@ -10,7 +10,7 @@ Last updated 2026-11-26. Read this first, then `README.md`. It lets a fresh Clau
 
 ## 1. What VinoScore is
 
-A prototype for a Tec de Monterrey project. The partner is **Sergio García**, an accountant who runs a winery. A Random Forest estimates whether a white-wine batch (*caldo*) is **"prometedor"** (sensory quality ≥ 7) from 11 lab measurements.
+A prototype for a Tec de Monterrey project. The partner is **Sergio García**, an accountant whose family farm (*finca*) in San Juan, Argentina, **does not make wine yet**. A Random Forest estimates whether a white-wine batch (*caldo*) is **"prometedor"** (sensory quality ≥ 7) from 11 lab measurements.
 
 Two users, one shared database:
 - **La enóloga** captures lab analyses on a phone (PWA, offline queue) and instantly sees a result.
@@ -44,7 +44,7 @@ cd web; npx tsc --noEmit; npm run build
 - `iniciar.ps1` / `iniciar.sh` rebuild the web on their own when any file in `web/src`, `web/public`, `web/index.html`, `web/package*.json` or `web/vite.config.ts` is newer than `web/dist/index.html`, and run `npm install` when `web/package-lock.json` is newer than `web/node_modules/.package-lock.json` (added 2026-11-26 after a pull left an old build and a missing font package).
 - The API serves `web/dist` **only if it existed when the server started**. After the first build, restart the server once; after that, a rebuild is enough unless API code changed.
 - Reset demo data: stop the server, delete that folder's `vinoscore.db`, run `python -m api.sembrar_demo`, start again.
-- **UI test** (`docs/prueba_interfaz.py`, Playwright). It **writes test lots, decisions and rule changes**, so run it against a **separate test DB** (`prueba.db`; `*.db` is git-ignored), never the owner's `vinoscore.db` or the winery's. Ask the owner before starting the server. In PowerShell, from `C:\Users\Elias\vinoscore`:
+- **UI test** (`docs/prueba_interfaz.py`, Playwright). It **writes test lots, decisions and rule changes**, so run it against a **separate test DB** (`prueba.db`; `*.db` is git-ignored), never the owner's `vinoscore.db` or any DB with real farm data. Ask the owner before starting the server. In PowerShell, from `C:\Users\Elias\vinoscore`:
 
   ```powershell
   $env:PYTHONUTF8 = "1"
@@ -127,8 +127,8 @@ docs/superpowers/               design spec and implementation plan
 1. ~~PR #1 and PR #2~~ merged 2026-11-26; branches and worktree deleted.
 2. ~~Small fixes from the final review~~ **done 2026-11-26** (commit `cff12bf` and following): per-cause empty lot-card text; `/configuracion` failure shows only its own alert; save error cleared on success; `aria-current` on the selected row's button (`data-elegido` on the `<tr>` for tests); IME-safe Enter and `enterKeyHint="done"` on the last field; the cost chart is one Tab stop (`radiogroup`, arrows/Home/End, square focus box); `dt` before `dd` in the rule figures; unused `oscuro` prop removed; diagram re-exported ("regla y simulador"). The UI test covers the new behavior; last full run "Todo bien".
 3. **Accessibility pass.** ~~axe~~ **done 2026-11-26** with axe-core 4.14.1 (`docs/revision_axe.py`, WCAG 2.2 A/AA + best practices, 20 views: both themes, 1440/900/390 px, all enóloga screens). Fixed: Sergio's page had no `h1` (added a screen-reader-only one); "Factores principales" skipped from `h1` to `h3` on the enóloga result (`ListaRazones` now takes `nivel`); lot-group header rows used `scope="colgroup"` (now `rowgroup`); and, checked by hand because axe does not test non-text contrast (WCAG 1.4.11), field and button borders were 2.0–2.3:1, so `--linea-fuerte` went from `#4a4d52`/`#a9aaa6` to `#6c6f73`/`#878988` (≥ 3:1 on background, surface and hover). Result: **0 violations**. Remaining "needs review" items were checked: all text passes 4.5:1 in both themes (SVG chart labels 6.3:1); the rest are decorative `aria-hidden` symbols, elements covered by the open menu/overlay, and axe's known false positive on the full-width `rowgroup` header. The darker bars made the "Más barato" bar hard to tell apart, so it is now **hollow** (surface fill, 1.5 px outline in the text color; legend swatch matches); README screenshots retaken on 2026-11-26. The probability bar's track is below 3:1 but the percentage is always written next to it. **Still to do:** a manual pass with a real screen reader (NVDA on Windows, TalkBack on the phone).
-4. **Open questions for Sergio / the team** (also in `docs/ruta_a_produccion.md`, marked ❓): which lab analyses the winery really measures and in what units; historical lots with tasting scores; what he considers "prometedor"; real costs for the decision rule; tank and lot naming; who captures, on what device and connectivity; reports needed; users and roles; final name/logo; presentation date; dataset source.
-5. **Roadmap** (in `ruta_a_produccion.md`, none started): Supabase/PostgreSQL + Alembic, real login with roles, native Expo app, hosting with HTTPS, retraining with winery data + calibration + SHAP, tasting feedback loop, monthly reports, Sentry, audit log, privacy notice (LFPDPPP).
+4. **Open questions for Sergio / the team** (also in `docs/ruta_a_produccion.md`, marked ❓): which lab analyses the farm will really measure and in what units; historical lots with tasting scores; what he considers "prometedor"; real costs for the decision rule; tank and lot naming; who captures, on what device and connectivity; reports needed; users and roles; final name/logo; presentation date; dataset source.
+5. **Roadmap** (in `ruta_a_produccion.md`, none started): Supabase/PostgreSQL + Alembic, real login with roles, native Expo app, hosting with HTTPS, retraining with the farm's own data once it exists + calibration + SHAP, tasting feedback loop, monthly reports, Sentry, audit log, privacy notice (LFPDPPP).
 6. Known small things: Docker untested (see section 3: virtualization is off in the BIOS); the capture field order is a proposal to confirm with the enóloga; the default 7-day period hides older lots until widened.
 
 ## 9. Working agreements with this owner
