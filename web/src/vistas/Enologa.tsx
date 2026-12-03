@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { guardarLocal, leerLocal } from "../almacen";
 import { api, ErrorApi } from "../api";
 import { Cabecera } from "../Cabecera";
-import type { Rol } from "../Cabecera";
+import type { Cuenta, Rol } from "../Cabecera";
 import { EtiquetaQR } from "../Etiqueta";
 import { Campo } from "../Campo";
 import { enfocarDespuesDe } from "../teclado";
@@ -645,12 +645,13 @@ function Inicio({
 
 // ----------------------------------------------------------------- la vista
 export function VistaEnologa({
-  variables, catalogos, nombre, onNombre, rol, onRol,
+  variables, catalogos, nombre, onNombre, rol, onRol, cuenta,
 }: {
   variables: Variable[] | null;
   catalogos: Catalogos | null;
   nombre: string;
   onNombre: (n: string) => void;
+  cuenta?: Cuenta;
   rol: Rol;
   onRol: (r: Rol) => void;
 }) {
@@ -695,7 +696,7 @@ export function VistaEnologa({
 
   return (
     <>
-      <Cabecera rol={rol} onRol={onRol} nombre={nombre} onNombre={onNombre} />
+      <Cabecera rol={rol} onRol={onRol} nombre={nombre} onNombre={onNombre} cuenta={cuenta} />
       <main>
         {errorLote && <div className="mx-auto max-w-xl px-4 pt-4"><ErrorCaja>No se pudo abrir el lote.</ErrorCaja></div>}
         {cargandoLote && <Cargando texto="Abriendo el lote…" />}

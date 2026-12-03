@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Cabecera } from "../Cabecera";
-import type { Rol } from "../Cabecera";
+import type { Cuenta, Rol } from "../Cabecera";
 import { Panel } from "../Panel";
 import type { Catalogos, Configuracion, LoteResumen, Semaforo, Variable } from "../tipos";
 import { BarraProbabilidad, Cargando, ErrorCaja, InsigniaDemo, Marcador, Vacio } from "../ui";
@@ -25,7 +25,7 @@ function useAncha() {
 }
 
 export function VistaSergio({
-  variables, catalogos, rol, onRol, nombre, onNombre,
+  variables, catalogos, rol, onRol, nombre, onNombre, cuenta,
 }: {
   variables: Variable[] | null;
   catalogos: Catalogos | null;
@@ -33,6 +33,7 @@ export function VistaSergio({
   onRol: (r: Rol) => void;
   nombre: string;
   onNombre: (n: string) => void;
+  cuenta?: Cuenta;
 }) {
   const [cfg, setCfg] = useState<Configuracion | null>(null);
   const [lotes, setLotes] = useState<LoteResumen[] | null>(null);
@@ -121,7 +122,7 @@ export function VistaSergio({
 
   return (
     <>
-      <Cabecera rol={rol} onRol={onRol} nombre={nombre} onNombre={onNombre} />
+      <Cabecera rol={rol} onRol={onRol} nombre={nombre} onNombre={onNombre} cuenta={cuenta} />
 
       <main>
         {/* Título principal para lectores de pantalla; a la vista ya están "Regla de decisión" y "Lotes". */}
@@ -195,9 +196,12 @@ export function VistaSergio({
                   <option key={t} value={t}>Tanque {t}</option>
                 ))}
               </select>
-              <a href={api.urlCsv} download className="inline-flex min-h-10 items-center border border-linea-fuerte px-4 text-sm font-medium hover:bg-realce">
+              <button
+                onClick={() => api.descargarCsv().catch(() => setError("No se pudo descargar el CSV."))}
+                className="inline-flex min-h-10 items-center border border-linea-fuerte px-4 text-sm font-medium hover:bg-realce"
+              >
                 Descargar CSV
-              </a>
+              </button>
             </div>
           </div>
 

@@ -8,7 +8,7 @@ const API = process.env.VITE_API_PROXY ?? "http://127.0.0.1:8000";
 const rutasApi = [
   "/analisis", "/lotes", "/decisiones", "/configuracion", "/perilla",
   "/simular", "/resumen", "/variables", "/metricas", "/exportar.csv", "/salud",
-  "/catas", "/catalogos", "/parcelas",
+  "/catas", "/catalogos", "/parcelas", "/yo", "/usuarios",
 ];
 
 export default defineConfig({

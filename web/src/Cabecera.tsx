@@ -5,6 +5,15 @@ import type { Tema } from "./tema";
 
 export type Rol = "enologa" | "sergio";
 
+/** Cuenta con sesión iniciada: sustituye al selector de vista (que solo existe sin sesión, en local). */
+export interface Cuenta {
+  correo: string;
+  rolTexto: string;
+  demo: boolean;
+  onSalir: () => void;
+  onUsuarios?: () => void;
+}
+
 /** Media luna (oscuro) o círculo con rayos (claro): indica a qué tema se cambia. */
 function IconoTema({ a }: { a: Tema }) {
   return a === "claro" ? (
@@ -26,18 +35,19 @@ function IconoTema({ a }: { a: Tema }) {
  * (el cambio de vista vive ahí; en el prototipo no hay contraseña).
  */
 export function Cabecera({
-  rol, onRol, nombre, onNombre, extra,
+  rol, onRol, nombre, onNombre, extra, cuenta,
 }: {
   rol: Rol;
   onRol: (r: Rol) => void;
   nombre: string;
   onNombre: (n: string) => void;
   extra?: ReactNode;
+  cuenta?: Cuenta;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [tema, setTema] = useState<Tema>(leerTema);
   const caja = useRef<HTMLDivElement>(null);
-  const quien = rol === "sergio" ? "Sergio" : nombre || "Enóloga";
+  const quien = cuenta ? nombre : rol === "sergio" ? "Sergio" : nombre || "Enóloga";
   const otro: Tema = tema === "oscuro" ? "claro" : "oscuro";
 
   useEffect(() => {
@@ -57,7 +67,12 @@ export function Cabecera({
   return (
     <header className="sticky top-0 z-30 border-b border-linea bg-fondo">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 lg:px-6">
-        <span className="text-base font-semibold tracking-tight">VinoScore</span>
+        <span className="flex items-center gap-3">
+          <span className="text-base font-semibold tracking-tight">VinoScore</span>
+          {cuenta?.demo && (
+            <span className="border border-linea-fuerte px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-suave">Demostración</span>
+          )}
+        </span>
 
         <div className="flex items-center gap-1">
           {extra}
@@ -83,7 +98,30 @@ export function Cabecera({
               <span className="max-w-40 truncate">{quien}</span>
               <span aria-hidden className="text-[0.625rem] text-suave">▼</span>
             </button>
-            {abierto && (
+            {abierto && cuenta && (
+              <div role="group" aria-label="Cuenta" className="absolute right-0 mt-1 w-72 border border-linea-fuerte bg-superficie p-2">
+                <div className="px-2 pb-2 pt-1">
+                  <p className="truncate text-sm font-medium">{nombre}</p>
+                  <p className="truncate text-xs text-suave">{cuenta.correo}</p>
+                  <p className="text-xs text-suave">{cuenta.rolTexto}</p>
+                </div>
+                {cuenta.onUsuarios && (
+                  <button
+                    onClick={() => {
+                      setAbierto(false);
+                      cuenta.onUsuarios?.();
+                    }}
+                    className="flex min-h-12 w-full items-center px-2 text-left text-sm hover:bg-realce"
+                  >
+                    Administrar usuarios
+                  </button>
+                )}
+                <button onClick={cuenta.onSalir} className="flex min-h-12 w-full items-center px-2 text-left text-sm hover:bg-realce">
+                  Cerrar sesión
+                </button>
+              </div>
+            )}
+            {abierto && !cuenta && (
               <div role="group" aria-label="Cambiar de vista" className="absolute right-0 mt-1 w-72 border border-linea-fuerte bg-superficie p-2">
                 <p className="px-2 pb-2 pt-1 text-xs text-suave">Ver VinoScore como</p>
                 {(["enologa", "sergio"] as const).map((r) => (

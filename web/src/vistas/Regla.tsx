@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { api } from "../api";
 import type { Configuracion, FilaPerilla, Perilla } from "../tipos";
+import { usePermisos } from "../permisos";
 import { Boton } from "../ui";
 import { leerPesos, num, peso, pesosCampo } from "../util";
 
@@ -175,6 +176,7 @@ export function Regla({ onConfigCambia }: { onConfigCambia: (c: Configuracion) =
   const [errorCfg, setErrorCfg] = useState<string | null>(null);
   const [errorCalc, setErrorCalc] = useState<string | null>(null);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
+  const { decidir: puedeCambiar } = usePermisos();
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -351,11 +353,12 @@ export function Regla({ onConfigCambia }: { onConfigCambia: (c: Configuracion) =
               !errorCalc && <p role="status" className="text-sm text-suave">Calculando…</p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <Boton disabled={guardando || !costosValidos || umbral === null || yaActiva} onClick={activar}>
+              <Boton disabled={!puedeCambiar || guardando || !costosValidos || umbral === null || yaActiva} onClick={activar}>
                 {yaActiva ? "Esta regla ya está activa" : umbral !== null ? `Activar umbral ${num(umbral, 2)}` : "Activar"}
               </Boton>
               <p role="status" className="text-sm text-verde">{mensaje}</p>
             </div>
+            {!puedeCambiar && <p className="mt-2 text-sm text-suave">Solo la dirección puede cambiar la regla de decisión.</p>}
             {errorGuardar && <p role="alert" className="mt-2 border-l-2 border-rojo pl-3 text-sm font-medium">{errorGuardar}</p>}
             {data && <p className="mt-2 text-xs text-suave">{data.nota}</p>}
           </div>

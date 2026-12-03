@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { EtiquetaQR } from "../Etiqueta";
+import { usePermisos } from "../permisos";
 import type { Catalogos, Decision, ItemTiempo, LoteFicha, LoteResumen, Simulacion, TipoItem, Variable } from "../tipos";
 import { Avisos, BarraProbabilidad, Boton, Cargando, ErrorCaja, InsigniaDemo, InsigniaSemaforo, ListaRazones, Marcador } from "../ui";
 import { SEMAFORO, fechaHora, fechaRelativa, fraseProbabilidad, num, pct } from "../util";
@@ -169,6 +170,7 @@ export function FichaLote({
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [etiqueta, setEtiqueta] = useState(false);
+  const { decidir: puedeDecidir } = usePermisos();
 
   useEffect(() => {
     let vigente = true;
@@ -186,7 +188,7 @@ export function FichaLote({
     setAviso(null);
     setError(null);
     try {
-      await api.decidir(resumen.id, d, "Sergio", comentario.trim());
+      await api.decidir(resumen.id, d, "", comentario.trim()); // quién decide lo pone la API según la sesión
       setComentario("");
       setFicha(await api.lote(resumen.id));
       setAviso(`Listo: el lote quedó como ${d}.`);
@@ -269,6 +271,10 @@ export function FichaLote({
               <span className="text-suave">Decisión actual: </span>
               <span className="font-medium">{ficha.decision_actual ?? "Sin decidir"}</span>
             </p>
+            {!puedeDecidir && (
+              <p className="text-sm text-suave">Tu cuenta es de solo lectura: las decisiones las toma la dirección.</p>
+            )}
+            {puedeDecidir && (<>
             <label className="block text-sm">
               Comentario (opcional)
               <input
@@ -284,6 +290,7 @@ export function FichaLote({
               <Boton variante="secundario" disabled={guardando} onClick={() => decidir("Mandar a cata")}>Mandar a cata</Boton>
               <Boton variante="secundario" disabled={guardando} onClick={() => decidir("Estándar")}>Estándar</Boton>
             </div>
+            </>)}
             {aviso && <p role="status" className="text-sm text-verde">{aviso}</p>}
           </div>
 
