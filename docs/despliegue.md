@@ -128,14 +128,14 @@ Cuando te pida las variables marcadas `sync: false`, o después en **Environment
 
 `ENTORNO=produccion` es un seguro: si por error falta `SUPABASE_URL`, la API **no arranca** en lugar de quedar abierta sin contraseña.
 
-Cuando termine el despliegue, abre `https://<tu-api>.onrender.com/salud?base=1`: debe responder `{"estado":"ok",…}` (con `base=1` también comprueba la conexión a Supabase). Esa es la URL de la API.
+Cuando termine el despliegue, abre `https://vinoscore-api.onrender.com/salud?base=1`: debe responder `{"estado":"ok",…}` (con `base=1` también comprueba la conexión a Supabase). Esa es la URL de la API.
 
 ### Que la API no se duerma el día de la presentación
 
 El plan gratuito de Render **duerme el servicio tras 15 minutos sin tráfico** y el primer acceso después tarda cerca de **1 minuto** en despertar. Dos formas de evitarlo:
 
-1. **Sin configurar nada (lo más seguro):** 5–10 minutos antes de presentar, abre `https://<tu-api>.onrender.com/salud?base=1` y espera el `ok`. Después, mientras alguien use la app, no se vuelve a dormir.
-2. **Ping programado:** crea un monitor gratuito (por ejemplo en <https://uptimerobot.com> o <https://cron-job.org>) que pida `https://<tu-api>.onrender.com/salud?base=1` **cada 10 minutos**. Úsalo solo los días previos y el día de la presentación: Render desaconseja los pings permanentes y, con 750 horas gratuitas al mes, un servicio despierto 24/7 consume casi todas. `?base=1` además cuenta como actividad para que **Supabase no pause el proyecto** (los gratuitos se pausan tras 7 días sin actividad).
+1. **Sin configurar nada (lo más seguro):** 5–10 minutos antes de presentar, abre `https://vinoscore-api.onrender.com/salud?base=1` y espera el `ok`. Después, mientras alguien use la app, no se vuelve a dormir.
+2. **Ping programado:** crea un monitor gratuito (por ejemplo en <https://uptimerobot.com> o <https://cron-job.org>) que pida `https://vinoscore-api.onrender.com/salud?base=1` **cada 10 minutos**. Úsalo solo los días previos y el día de la presentación: Render desaconseja los pings permanentes y, con 750 horas gratuitas al mes, un servicio despierto 24/7 consume casi todas. `?base=1` además cuenta como actividad para que **Supabase no pause el proyecto** (los gratuitos se pausan tras 7 días sin actividad).
 
 ---
 

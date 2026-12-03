@@ -15,12 +15,12 @@ Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio 
 
 ## Pruébalo en línea
 
-> **Estado:** la versión en la nube está programada y probada con pruebas automáticas, pero **todavía no está publicada**. Cuando se publique (pasos en [`docs/despliegue.md`](docs/despliegue.md)), aquí van los enlaces.
+> **Estado:** publicada en planes gratuitos (Supabase, Render, Vercel). La API gratuita se duerme tras 15 min sin uso y tarda ~1 min en despertar: abre primero el enlace de salud (ver [`docs/despliegue.md`](docs/despliegue.md)).
 
 | | |
 |---|---|
-| **Web (Vercel, HTTPS)** | _pendiente: se llena al publicar_ |
-| **API y documentación (Render, HTTPS)** | _pendiente_ (`/docs` muestra todos los endpoints) |
+| **Web (Vercel, HTTPS)** | https://vinoscore.vercel.app |
+| **API y documentación (Render, HTTPS)** | https://vinoscore-api.onrender.com (`/docs` muestra todos los endpoints; `/salud?base=1` para despertarla) |
 
 **Usuarios de demostración** (la contraseña no está en este repositorio; se entrega aparte al jurado):
 
