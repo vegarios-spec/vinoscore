@@ -141,8 +141,8 @@ export function Vacio({ titulo, children }: { titulo: string; children?: ReactNo
 
 /**
  * Botones grandes para elegir una opción (etapa, 1 a 5 de la cata…). Es un grupo de radio:
- * una sola parada de Tab, flechas para cambiar, Enter o toque para elegir.
- * `alElegir` sirve para pasar al siguiente campo (Enter siempre avanza).
+ * una sola parada de Tab; flechas, espacio o toque eligen; Enter, con algo elegido, pasa al siguiente campo
+ * (`alElegir`). Si el último grupo de un formulario es este, `alElegir` puede guardar.
  */
 export function GrupoOpciones<T extends string | number>({
   id, etiqueta, ayuda, opciones, valor, onCambio, alElegir, clasesColumnas = "grid-cols-5", falta, aviso,
@@ -169,6 +169,13 @@ export function GrupoOpciones<T extends string | number>({
     botones.current[n]?.focus();
   };
   const alTeclear = (e: React.KeyboardEvent, i: number) => {
+    // Enter nunca elige por su cuenta: con algo elegido avanza al siguiente campo; sin nada elegido no hace nada
+    // (así no se queda guardada la primera opción sin que nadie la haya escogido).
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (elegido >= 0 && !e.nativeEvent.isComposing) alElegir?.();
+      return;
+    }
     if (e.key === "ArrowRight" || e.key === "ArrowDown") ir(i + 1);
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") ir(i - 1);
     else if (e.key === "Home") ir(0);

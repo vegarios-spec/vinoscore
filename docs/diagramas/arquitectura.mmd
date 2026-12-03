@@ -2,10 +2,10 @@
 flowchart TB
   subgraph PROTO["VERSIÓN DEL PROTOTIPO: lo que existe hoy, todo en una computadora"]
     direction TB
-    PE["<b>App de la enóloga</b><br/>web instalable en el celular<br/>guarda sin conexión"]
-    PS["<b>Web de Sergio</b><br/>escritorio"]
-    PA["<b>Servicio del modelo</b><br/>API FastAPI + Random Forest"]
-    PD[("<b>Base de datos</b><br/>SQLite local")]
+    PE["<b>App de la enóloga</b><br/>web instalable en el celular<br/>captura análisis y catas, guarda sin conexión"]
+    PS["<b>Web de Sergio</b><br/>escritorio<br/>historia del lote y etiqueta QR"]
+    PA["<b>Servicio del modelo</b><br/>API FastAPI + Random Forest<br/>código de trazabilidad"]
+    PD[("<b>Base de datos</b><br/>SQLite local, esquema con Alembic<br/>lotes, análisis, catas, proceso, viñedo")]
     PE -- "<b>1 guarda el análisis</b><br/><b>2 pide evaluación</b><br/>(un solo envío)" --> PA
     PA -- "<b>3 probabilidad,<br/>semáforo y razones</b>" --> PE
     PS -- "<b>4 consulta y decide</b>" --> PA

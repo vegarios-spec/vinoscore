@@ -23,7 +23,7 @@ Tamaño relativo: **S** = pocos días, **M** = una a dos semanas, **L** = más d
 ### 1. Base de datos en la nube compartida · M
 
 - Migrar de SQLite a **PostgreSQL en Supabase**. La API ya usa SQLAlchemy: se cambia `DATABASE_URL` y se agrega el controlador (`psycopg`).
-- **Migraciones con Alembic**, para que cada cambio de tablas quede versionado (hoy las tablas se crean solas al arrancar, lo cual no sirve cuando ya hay datos reales).
+- **Migraciones con Alembic**: **ya están** (`alembic/versions/`, y la API las aplica al arrancar). Falta probarlas contra PostgreSQL y revisar que los cambios futuros sean siempre migraciones nuevas.
 - **Respaldos diarios** (Supabase los ofrece según el plan: confirmar qué incluye el plan elegido).
 - **Reglas de acceso por fila** (Row Level Security): la enóloga solo ve sus lotes; Sergio ve todo.
 - **¿Supabase o Firebase?** Recomendación: **Supabase**. Los datos son relacionales (lotes → análisis → predicciones → decisiones) y la API ya usa SQL. Firebase es una base de documentos: obligaría a rehacer las consultas y las reglas. Decisión del equipo: **POR CONFIRMAR**.
@@ -73,10 +73,10 @@ El paso más importante para que el resultado sea confiable.
 
 ### 6. Ciclo de aprendizaje · M
 
-- Nueva tabla `catas`: lote, calificación de la cata, catador, fecha, comentario.
+- La tabla `catas` **ya existe** (lote, 9 atributos, calificación global, catador, fecha, notas) y la enóloga ya puede registrarlas desde la app.
 - Cada mes, comparar lo que predijo el modelo contra el resultado real de la cata: aciertos, falsos Premium, buenos perdidos.
 - Reentrenar con los lotes nuevos cuando haya suficientes y publicar la nueva versión solo si mejora.
-- Pantalla para que la enóloga o Sergio registren la cata del lote.
+- Falta la comparación mensual contra la predicción del modelo y una pantalla de cata para Sergio (hoy solo la enóloga captura).
 
 ### 7. Reportes para Sergio · M
 

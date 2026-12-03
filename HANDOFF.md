@@ -18,6 +18,16 @@ Two users, one shared database:
 
 Team credits (already in README): Elias Vega Rios (data model), Francisco Romero de la Parra (architecture and management), Diego García Serrano (UX/UI and communication).
 
+## Branch `modelo-datos-trazabilidad` (2026-12-02): expanded data model
+
+Not pushed, no PR (the owner wants to be asked first). What it adds, details in `docs/modelo_datos.md`:
+
+- **Alembic** (`alembic/`, `alembic.ini`): `0001` = old schema as-is, `0002` = new tables (`parcelas`, `campanias_vinedo`, `eventos_proceso`, `catas`, `almacenamiento`) + new columns on `lotes`/`analisis`/`decisiones`. `api/migraciones.py:preparar_base()` runs at API start and in `sembrar_demo`; a pre-Alembic DB (the owner's prototype `vinoscore.db`) is stamped `0001` and upgraded. `crear_tablas` is for tests only.
+- **Traceability code** (`api/trazabilidad.py`, `TRAZ_*` env vars in `api/config.py`), e.g. `TUL-27-MAL-M03-001`: unique index + retry on collision, validated by the API. Demo lots get `BPU-00-XXX-M00-NNN`, "blanco, añada desconocida, región: base pública".
+- **Incomplete analysis**: the 11 model columns are nullable. Without all 11 there is no prediction and the API says "Sin evaluación: faltan X variables del modelo"; nothing is imputed. The model is unchanged. `test_validacion.py::test_falta_una_variable_se_guarda_sin_evaluar` replaces the old test that expected a 422.
+- **Web**: identity step before the analyses (remembered in localStorage), "Otros análisis (opcional)", "Registrar cata" (9 attributes as big 1–5 radio buttons, offline queue), QR label (`uqr`, print CSS) and "Historia del lote" in Sergio's ficha. Process/almacenamiento/viñedo have API endpoints but **no screens yet**.
+- UI test sections added: `cata`, `trazabilidad`; `enologa` and `sergio` extended. Needs the usual separate `prueba.db` and the owner's OK to start servers.
+
 ## 2. Current state
 
 | Where | What it has |
@@ -36,7 +46,7 @@ Team credits (already in README): Elias Vega Rios (data model), Francisco Romero
 ```powershell
 cd C:\Users\Elias\vinoscore
 .\iniciar.ps1                            # installs, builds web, seeds demo, starts on :8000
-.\.venv\Scripts\python.exe -m pytest api/tests -q   # 50 tests
+.\.venv\Scripts\python.exe -m pytest api/tests -q   # 200 tests
 cd web; npx tsc --noEmit; npm run build
 ```
 
@@ -104,7 +114,7 @@ api/main.py                     endpoints (/analisis, /lotes, /decisiones, /conf
 api/servicio_modelo.py          probability, semáforo, reasons, range warnings
 api/perilla.py                  expected cost by threshold
 api/sembrar_demo.py             demo lots (--solo-si-vacio seeds only if the DB is empty)
-api/tests/                      50 pytest tests (temp DB)
+api/tests/                      200 pytest tests (temp DB)
 web/index.html                  theme script before paint
 web/src/index.css               theme tokens, .campo, global square corners
 web/src/tema.ts, almacen.ts     theme and safe localStorage

@@ -104,7 +104,7 @@ Con el servidor corriendo, abre `http://<IP de tu computadora>:8000` en el celul
 
 | Trabajo | Qué prueba |
 |---|---|
-| `api` | Las 50 pruebas de pytest (Ubuntu, Python 3.12) |
+| `api` | Las 200 pruebas de pytest (Ubuntu, Python 3.12) |
 | `web` | `tsc --noEmit` y `npm run build` (Node 20) |
 | `docker` | `docker compose up --build`, espera a `/docs` y comprueba que `/lotes` responda 200 |
 | `iniciar` | `./iniciar.sh` (Ubuntu y macOS) y `make iniciar` (Ubuntu): la web y `/lotes` deben responder |
@@ -232,9 +232,13 @@ vinoscore/
 
 | Método | Ruta | Para qué |
 |---|---|---|
-| `POST` | `/analisis` | Guarda el análisis, corre el modelo y devuelve probabilidad, semáforo y 3 razones |
+| `POST` | `/analisis` | Guarda el análisis (crea el lote con su código de trazabilidad si es nuevo). Con las 11 variables del modelo corre el modelo y devuelve probabilidad, semáforo y 3 razones; si faltan, lo guarda «sin evaluación» |
+| `POST` | `/catas` | Registra la cata de un lote (9 atributos de 1 a 5 y calificación global de 0 a 10) |
+| `GET` | `/lotes/trazabilidad/{codigo}` | Busca un lote por su código de trazabilidad (el del QR) |
+| `POST` | `/lotes/{id}/eventos`, `/lotes/{id}/almacenamiento` | Etapas del proceso y condiciones de guarda (todavía sin pantalla) |
+| `GET` | `/catalogos` | Listas para armar las pantallas: etapas, atributos de cata, otros análisis, variedades |
 | `GET` | `/lotes` | Lista los lotes por probabilidad (filtros: `desde`, `hasta`, `tanque`, `semaforo`) |
-| `GET` | `/lotes/{id}` | Ficha del lote |
+| `GET` | `/lotes/{id}` | Ficha del lote, con su historia (proceso, análisis, catas, decisiones) |
 | `POST` | `/decisiones` | Premium / Mandar a cata / Estándar, con comentario |
 | `GET` `PUT` | `/configuracion` | Umbral activo y los dos costos |
 | `GET` | `/perilla` | Costo esperado por umbral y recomendación |
@@ -242,6 +246,10 @@ vinoscore/
 | `GET` | `/exportar.csv` | Lotes y decisiones para Excel |
 
 Si un valor queda fuera del rango normal (percentiles 1 y 99 de los datos), se **guarda de todos modos** y se manda una advertencia. La documentación completa está en `/docs`.
+
+### Base de datos y migraciones
+
+El esquema se versiona con **Alembic** (`alembic/versions/`): `0001` es el esquema anterior y `0002` agrega el modelo de datos ampliado y el código de trazabilidad. La API aplica las migraciones pendientes al arrancar; también se pueden correr a mano con `alembic upgrade head`. Una base creada antes de Alembic se reconoce y se actualiza sin perder datos. Estructura completa y diagrama entidad-relación: [`docs/modelo_datos.md`](docs/modelo_datos.md).
 
 ### Pasar a PostgreSQL
 
@@ -257,7 +265,8 @@ Más detalles en [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md).
 
 - [`docs/arquitectura.md`](docs/arquitectura.md): diagrama de la arquitectura del prototipo y de la versión objetivo.
 - [`docs/contexto_sergio.md`](docs/contexto_sergio.md): lo que dijo Sergio en sus dos videos (su finca, qué pidió y qué hay que registrar). Léelo primero.
-- [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso.
+- [`docs/modelo_datos.md`](docs/modelo_datos.md): todo lo que guarda la base de datos (diagrama entidad-relación), el código de trazabilidad y las migraciones.
+- [`docs/flujo_usuarios.md`](docs/flujo_usuarios.md): qué hacen la enóloga y Sergio, paso a paso, y el recorrido de un lote de la vendimia a la decisión.
 - [`docs/ruta_a_produccion.md`](docs/ruta_a_produccion.md): qué falta para una aplicación completa y qué hay que conseguir.
 - [`docs/pruebas_manuales.md`](docs/pruebas_manuales.md): guías para probar con lector de pantalla (NVDA y TalkBack) y con un teléfono real.
 - [`docs/pendientes.md`](docs/pendientes.md): lo que falta hacer y lo que falta saber.

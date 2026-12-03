@@ -4,10 +4,10 @@ VinoScore tiene tres piezas que se hablan entre sí:
 
 | Pieza | Qué hace | Quién la usa |
 |---|---|---|
-| **App de la enóloga** | Captura los 11 análisis de cada lote y muestra el resultado al instante | La enóloga, desde el celular |
-| **Servicio del modelo (API)** | Corre el modelo, calcula el semáforo y las razones, y guarda todo | Las dos apps |
-| **Base de datos** | Guarda lotes, análisis, predicciones, decisiones y la configuración | La API |
-| **Web de Sergio** | Regla de decisión, lotes, ficha, decisiones y simulador | Sergio, desde la computadora |
+| **App de la enóloga** | Captura la identidad del lote, sus análisis (los 11 del modelo y otros opcionales) y sus catas; muestra el resultado al instante | La enóloga, desde el celular |
+| **Servicio del modelo (API)** | Corre el modelo, calcula el semáforo y las razones, genera el código de trazabilidad de cada lote y guarda todo | Las dos apps |
+| **Base de datos** | Guarda lotes (con su código de trazabilidad), análisis, predicciones, catas, historia del proceso, almacenamiento, viñedo, decisiones y la configuración. Su esquema se versiona con migraciones de Alembic ([`modelo_datos.md`](modelo_datos.md)) | La API |
+| **Web de Sergio** | Regla de decisión, lotes, ficha con la historia del lote, etiqueta QR imprimible, decisiones y simulador | Sergio, desde la computadora |
 
 Los **cuatro pasos** del flujo son los mismos en las dos versiones:
 
@@ -26,10 +26,10 @@ Todo corre en una sola computadora, con una base SQLite. En el prototipo la app 
 
 ```mermaid
 flowchart TB
-  PE["<b>App de la enóloga</b><br/>web instalable en el celular<br/>guarda sin conexión"]
-  PS["<b>Web de Sergio</b><br/>escritorio"]
-  PA["<b>Servicio del modelo</b><br/>API FastAPI + Random Forest"]
-  PD[("<b>Base de datos</b><br/>SQLite local")]
+  PE["<b>App de la enóloga</b><br/>web instalable en el celular<br/>captura análisis y catas, guarda sin conexión"]
+  PS["<b>Web de Sergio</b><br/>escritorio<br/>historia del lote y etiqueta QR"]
+  PA["<b>Servicio del modelo</b><br/>API FastAPI + Random Forest<br/>código de trazabilidad"]
+  PD[("<b>Base de datos</b><br/>SQLite local, esquema con Alembic<br/>lotes, análisis, catas, proceso, viñedo")]
   PE -- "<b>1 guarda el análisis</b><br/><b>2 pide evaluación</b><br/>(un solo envío)" --> PA
   PA -- "<b>3 probabilidad,<br/>semáforo y razones</b>" --> PE
   PS -- "<b>4 consulta y decide</b>" --> PA
@@ -43,7 +43,7 @@ flowchart TB
   class PD bd
 ```
 
-Para pasar a PostgreSQL basta con cambiar la variable `DATABASE_URL`: la API usa SQLAlchemy y no depende de SQLite.
+Para pasar a PostgreSQL basta con cambiar la variable `DATABASE_URL`: la API usa SQLAlchemy y no depende de SQLite. Al arrancar, la API aplica las migraciones pendientes (`alembic upgrade head`), así que una base vieja se actualiza sola y sin perder datos. El recorrido completo de un lote, de la vendimia a la decisión, está en [`flujo_usuarios.md`](flujo_usuarios.md).
 
 ## Versión objetivo (producción)
 
