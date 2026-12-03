@@ -29,6 +29,8 @@ Es el prototipo de un proyecto universitario del Tec de Monterrey para un socio 
 | `demo-enologa@vinoscore.demo` | Capturar lotes, análisis y catas DEMO desde el celular |
 | `demo-sergio@vinoscore.demo` | Ver todos los lotes DEMO, decidir y cambiar la regla de decisión |
 
+**Verificado en la URL pública** (2 de diciembre de 2026, con Playwright: [`docs/prueba_publica.py`](docs/prueba_publica.py)): la enóloga demo captura un lote DEMO desde un celular simulado; Sergio demo, desde otro navegador, lo ve y lo aprueba como Premium; la decisión sigue ahí tras recargar y la enóloga no tiene botones de decisión. Capturas en [`docs/capturas/`](docs/capturas/) (`publica_*.png`).
+
 En la pantalla de entrada, el botón **Probar como enóloga** o **Probar como dirección** rellena el correo; solo falta la contraseña. Las cuentas de demostración **solo ven y crean datos DEMO**: lo que pruebes no toca los datos reales ni la regla de decisión de Sergio.
 
 **Para ver que la base es una sola:** entra como enóloga en el celular y captura un lote; en otro navegador entra como dirección: el lote aparece y puedes decidir. [`docs/prueba_publica.py`](docs/prueba_publica.py) lo comprueba solo y toma capturas.

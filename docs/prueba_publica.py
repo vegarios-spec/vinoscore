@@ -114,7 +114,12 @@ def main() -> int:
             # El periodo por defecto es "últimos 7 días": el lote recién creado entra.
             buscar.fill(codigo)
             fila = b_pg.get_by_text(codigo).first
-            revisar(fila.is_visible(timeout=15000), "Sergio ve, desde otra sesión, el lote que capturó la enóloga (misma base)")
+            try:
+                fila.wait_for(state="visible", timeout=20000)  # is_visible() no espera: la lista tarda un instante en cargar
+                visible = True
+            except Exception:
+                visible = False
+            revisar(visible, "Sergio ve, desde otra sesión, el lote que capturó la enóloga (misma base)")
             foto(b_pg, "sergio_lista")
             fila.click()
             b_pg.get_by_role("button", name="Aprobar como Premium").click()
