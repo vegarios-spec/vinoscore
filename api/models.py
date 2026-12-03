@@ -65,6 +65,8 @@ class Lote(Base):
     tanque: Mapped[str] = mapped_column(String(60), default="", index=True)
     fecha: Mapped[datetime] = mapped_column(DateTime, default=ahora, index=True)
     es_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Quién lo creó (id de su cuenta de Supabase Auth). Sirve para que la enóloga vea solo sus lotes.
+    usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     # Identidad y trazabilidad (docs/modelo_datos.md)
     codigo_trazabilidad: Mapped[str] = mapped_column(String(40), unique=True, index=True)
@@ -122,6 +124,7 @@ class Analisis(Base):
     # Identificador generado por la app para no duplicar capturas al sincronizar.
     id_cliente: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     capturado_por: Mapped[str] = mapped_column(String(80), default="")
+    usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     fecha: Mapped[datetime] = mapped_column(DateTime, default=ahora)
     etapa: Mapped[str | None] = mapped_column(String(20), nullable=True)  # etapa en que se tomó la muestra
 
@@ -186,6 +189,7 @@ class Decision(Base):
     lote_id: Mapped[int] = mapped_column(ForeignKey("lotes.id"), index=True)
     decision: Mapped[str] = mapped_column(String(30))  # Premium / Mandar a cata / Estándar
     quien: Mapped[str] = mapped_column(String(80), default="")
+    usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     fecha: Mapped[datetime] = mapped_column(DateTime, default=ahora)
     comentario: Mapped[str] = mapped_column(Text, default="")
     # Versión del modelo que estaba vigente al decidir (para poder revisar decisiones viejas).
@@ -214,6 +218,7 @@ class Cata(Base):
     id_cliente: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     fecha: Mapped[datetime] = mapped_column(DateTime, default=ahora)
     catador: Mapped[str] = mapped_column(String(80), default="")
+    usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     etapa: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     color: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -252,7 +257,8 @@ class Almacenamiento(Base):
 
 
 class Configuracion(Base):
-    """Una sola fila (id = 1) con la configuración activa."""
+    """La regla de decisión activa. Fila 1: datos reales. Fila 2: modo demostración (así lo que
+    pruebe el jurado no cambia la regla de Sergio)."""
 
     __tablename__ = "configuracion"
 

@@ -20,7 +20,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from . import catalogos as cat, config, servicio_lotes as sl, servicio_modelo as sm, trazabilidad as traz
+from . import auth, catalogos as cat, config, servicio_lotes as sl, servicio_modelo as sm, trazabilidad as traz
+from .auth import Usuario, requiere
 from .db import get_db
 from .migraciones import preparar_base
 from .models import (
@@ -53,12 +54,14 @@ from .schemas import (
     SimularIn,
     SimularOut,
 )
+from .usuarios import router as router_usuarios
 from .variables import NOMBRES_VARIABLES, VARIABLES
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     traz.validar_configuracion()  # falla pronto si TRAZ_FORMATO está mal escrito
+    auth.validar_configuracion()  # falla pronto si falta algo para validar sesiones
     preparar_base()  # migraciones de Alembic
     sm.cargar_modelo()  # falla pronto y con mensaje claro si falta el modelo
     sm.cargar_metricas()
@@ -92,11 +95,13 @@ app.add_middleware(
 
 
 # ---------------------------------------------------------------- utilidades
-def obtener_config(db: Session) -> Configuracion:
-    cfg = db.get(Configuracion, 1)
+def obtener_config(db: Session, demo: bool = False) -> Configuracion:
+    """La regla de decisión: fila 1 para datos reales, fila 2 para el modo demostración."""
+    id_fila = 2 if demo else 1
+    cfg = db.get(Configuracion, id_fila)
     if cfg is None:
         cfg = Configuracion(
-            id=1,
+            id=id_fila,
             umbral_activo=config.UMBRAL_INICIAL,
             costo_falso_premium=config.COSTO_FALSO_PREMIUM_INICIAL,
             costo_bueno_perdido=config.COSTO_BUENO_PERDIDO_INICIAL,
@@ -117,17 +122,40 @@ def _opciones_lote():
     )
 
 
-def _lote_o_404(db: Session, lote_id: int) -> Lote:
+def _ver(u: Usuario, lote: Lote) -> Lote:
+    """El lote, si esta persona puede verlo. Si no, es como si no existiera (404, no 403)."""
+    if not auth.puede_ver_lote(u, lote.es_demo, lote.usuario_id):
+        raise HTTPException(404, "No existe ese lote.")
+    return lote
+
+
+def _alcance(q, u: Usuario):
+    """Solo los lotes que esta persona puede ver (mismas reglas que las políticas RLS)."""
+    if u.local:
+        return q
+    q = q.where(Lote.es_demo.is_(u.demo))
+    if u.rol == "enologa" and not u.demo:
+        q = q.where(Lote.usuario_id == u.id)
+    return q
+
+
+def _lote_o_404(db: Session, lote_id: int, u: Usuario) -> Lote:
     lote = db.scalars(
         select(Lote).where(Lote.id == lote_id).options(*_opciones_lote())
     ).first()
     if lote is None:
         raise HTTPException(404, "No existe ese lote.")
-    return lote
+    return _ver(u, lote)
 
 
-def _ficha(db: Session, lote: Lote) -> dict:
-    return sl.ficha_lote(lote, obtener_config(db).umbral_activo)
+def _ficha(db: Session, lote: Lote, u: Usuario) -> dict:
+    return sl.ficha_lote(lote, obtener_config(db, u.demo).umbral_activo)
+
+
+def _sin_demo(u: Usuario) -> None:
+    """Los datos del viñedo son reales: el modo demostración no los toca."""
+    if u.demo:
+        raise HTTPException(403, "Los datos del viñedo no están disponibles en el modo demostración.")
 
 
 def _fecha_local(fecha: datetime | None) -> datetime:
@@ -142,6 +170,20 @@ def _fecha_local(fecha: datetime | None) -> datetime:
 @app.get("/salud", tags=["general"])
 def salud():
     return {"estado": "ok", "version_modelo": sm.version_modelo()}
+
+
+@app.get("/yo", tags=["general"])
+def yo(u: Usuario = Depends(auth.usuario_actual)):
+    """Quién es la persona con sesión iniciada y qué rol tiene (la web lo usa para armar sus pantallas)."""
+    return {
+        "id": u.id, "nombre": u.etiqueta, "correo": u.correo, "rol": u.rol, "demo": u.demo,
+        "con_sesion": not u.local,
+        "puede": {
+            "capturar": u.local or u.rol in auth.CAPTURAR,
+            "decidir": u.local or u.rol in auth.DECIDIR,
+            "administrar": u.local or u.rol in auth.ADMINISTRAR,
+        },
+    }
 
 
 @app.get("/variables", tags=["general"])
@@ -184,7 +226,8 @@ def catalogos():
 
 # ------------------------------------------------------------------ análisis
 @app.post("/analisis", response_model=ResultadoEvaluacion, status_code=201, tags=["lotes"])
-def crear_analisis(datos: AnalisisIn, db: Session = Depends(get_db)):
+def crear_analisis(datos: AnalisisIn, db: Session = Depends(get_db),
+                   u: Usuario = Depends(requiere(*auth.CAPTURAR))):
     """Guarda el análisis y, si trae las 11 variables del modelo, lo evalúa.
 
     Si faltan variables, el análisis se guarda igual y la respuesta dice "Sin evaluación: faltan X
@@ -192,15 +235,21 @@ def crear_analisis(datos: AnalisisIn, db: Session = Depends(get_db)):
     identidad y su código de trazabilidad.
     """
     # Idempotencia: si la app reintenta una captura ya guardada, se devuelve la misma.
+    cfg = obtener_config(db, u.demo)
     if datos.id_cliente:
         previo = db.scalars(select(Analisis).where(Analisis.id_cliente == datos.id_cliente)).first()
         if previo is not None:
-            return _resultado(previo, obtener_config(db).umbral_activo)
+            _ver(u, previo.lote)
+            return _resultado(previo, cfg.umbral_activo)
 
-    cfg = obtener_config(db)
+    quien = auth.quien(u, datos.capturado_por)
     valores = datos.valores()
     fecha = _fecha_local(datos.fecha)
     lote = sl.buscar_lote(db, codigo=datos.codigo, trazabilidad=datos.codigo_trazabilidad)
+    if lote is not None and not auth.puede_ver_lote(u, lote.es_demo, lote.usuario_id):
+        if datos.codigo_trazabilidad:
+            raise HTTPException(404, "No existe ese lote.")
+        raise HTTPException(409, "Ya existe un lote con ese nombre. Usa otro código.")
     evaluacion = sm.evaluar(valores, cfg.umbral_activo) if len(valores) == len(NOMBRES_VARIABLES) else None
     creado: list[Analisis] = []
 
@@ -213,14 +262,14 @@ def crear_analisis(datos: AnalisisIn, db: Session = Depends(get_db)):
                 db, codigo=datos.codigo, tanque=datos.tanque, variedad=datos.variedad,
                 anada=datos.anada, melga=datos.melga, region=datos.region, tipo_vino=datos.tipo_vino,
                 estilo=datos.estilo, destino=None, etapa=datos.etapa,
-                responsable=datos.capturado_por, fecha=fecha)
+                responsable=quien, fecha=fecha, **_origen(u))
             nuevos.append(destino)
         else:
             if datos.tanque and not destino.tanque:
                 destino.tanque = datos.tanque
-            sl.avanzar_etapa(destino, datos.etapa, fecha, datos.capturado_por)
+            sl.avanzar_etapa(destino, datos.etapa, fecha, quien)
         analisis = Analisis(
-            lote=destino, id_cliente=datos.id_cliente, capturado_por=datos.capturado_por,
+            lote=destino, id_cliente=datos.id_cliente, capturado_por=quien, usuario_id=_uid(u),
             fecha=fecha, etapa=datos.etapa, **valores, **datos.otros(),
         )
         if evaluacion is not None:
@@ -246,6 +295,15 @@ def crear_analisis(datos: AnalisisIn, db: Session = Depends(get_db)):
                 return _resultado(previo, cfg.umbral_activo)
         raise HTTPException(409, "Ya existe un lote con ese nombre. Intenta de nuevo.") from e
     return _resultado(creado[0], cfg.umbral_activo)
+
+
+def _uid(u: Usuario) -> str | None:
+    return None if u.local else u.id
+
+
+def _origen(u: Usuario) -> dict:
+    """Con quién y en qué entorno nace un lote nuevo."""
+    return {"es_demo": u.demo and not u.local, "usuario_id": _uid(u), "usar_parcelas": not u.demo}
 
 
 def _resultado(analisis: Analisis, umbral: float) -> dict:
@@ -286,10 +344,13 @@ def listar_lotes(
     orden: str = Query("probabilidad", pattern="^(probabilidad|fecha)$"),
     limite: int = Query(500, ge=1, le=5000),
     db: Session = Depends(get_db),
+    u: Usuario = Depends(requiere(*auth.LEER)),
 ):
-    """Lotes ordenados por probabilidad (de mayor a menor); los que no tienen evaluación, al final."""
-    umbral = obtener_config(db).umbral_activo
-    q = select(Lote).options(*_opciones_lote())
+    """Lotes ordenados por probabilidad (de mayor a menor); los que no tienen evaluación, al final.
+    Cada persona recibe solo los que le corresponden (la enóloga, los suyos; datos reales o DEMO
+    según su cuenta)."""
+    umbral = obtener_config(db, u.demo).umbral_activo
+    q = _alcance(select(Lote).options(*_opciones_lote()), u)
     if desde:
         q = q.where(Lote.fecha >= datetime.combine(desde, datetime.min.time()))
     if hasta:
@@ -297,8 +358,8 @@ def listar_lotes(
     if tanque:
         q = q.where(func.lower(Lote.tanque) == tanque.lower())
     filas = [sl.resumen_lote(lote, umbral) for lote in db.scalars(q).all()]
-    if capturado_por:
-        # "Enóloga" también encuentra "Enóloga (demo)".
+    if capturado_por and u.local:
+        # "Enóloga" también encuentra "Enóloga (demo)". Con sesión no hace falta: la API ya filtra por cuenta.
         filas = [f for f in filas if f["capturado_por"].lower().startswith(capturado_por.lower())]
     if semaforo:
         filas = [f for f in filas if f["semaforo"] == semaforo]
@@ -310,7 +371,7 @@ def listar_lotes(
 
 
 @app.post("/lotes", response_model=LoteFicha, status_code=201, tags=["lotes"])
-def crear_lote(datos: LoteIn, db: Session = Depends(get_db)):
+def crear_lote(datos: LoteIn, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.CAPTURAR))):
     """Da de alta un lote (sin análisis todavía). El código de trazabilidad se genera solo."""
     if datos.codigo and sl.lote_por_nombre(db, datos.codigo) is not None:
         raise HTTPException(409, "Ya existe un lote con ese nombre.")
@@ -322,8 +383,8 @@ def crear_lote(datos: LoteIn, db: Session = Depends(get_db)):
         lote = sl.nuevo_lote(
             db, codigo=datos.codigo, tanque=datos.tanque, variedad=datos.variedad, anada=datos.anada,
             melga=datos.melga, region=datos.region, tipo_vino=datos.tipo_vino, estilo=datos.estilo,
-            destino=datos.destino_propuesto, etapa=datos.etapa, responsable=datos.responsable,
-            fecha=fecha)
+            destino=datos.destino_propuesto, etapa=datos.etapa,
+            responsable=auth.quien(u, datos.responsable), fecha=fecha, **_origen(u))
         creado.append(lote)
         return [lote]
 
@@ -331,47 +392,48 @@ def crear_lote(datos: LoteIn, db: Session = Depends(get_db)):
         sl.guardar_con_codigo(db, construir)
     except IntegrityError as e:
         raise HTTPException(409, "Ya existe un lote con ese nombre.") from e
-    return _ficha(db, _lote_o_404(db, creado[0].id))
+    return _ficha(db, _lote_o_404(db, creado[0].id, u), u)
 
 
 @app.get("/lotes/trazabilidad/{codigo}", response_model=LoteFicha, tags=["lotes"])
-def lote_por_trazabilidad(codigo: str, db: Session = Depends(get_db)):
+def lote_por_trazabilidad(codigo: str, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
     """Busca un lote por su código de trazabilidad (422 si no tiene el formato, 404 si no existe)."""
     lote = sl.lote_por_trazabilidad(db, codigo)
-    return _ficha(db, _lote_o_404(db, lote.id))
+    return _ficha(db, _lote_o_404(db, lote.id, u), u)
 
 
 @app.get("/lotes/{lote_id}", response_model=LoteFicha, tags=["lotes"])
-def ficha_lote(lote_id: int, db: Session = Depends(get_db)):
+def ficha_lote(lote_id: int, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
     """Todo sobre el lote: identidad, evaluación vigente y su línea de tiempo (proceso, análisis,
     catas, almacenamiento y decisiones, en orden)."""
-    return _ficha(db, _lote_o_404(db, lote_id))
+    return _ficha(db, _lote_o_404(db, lote_id, u), u)
 
 
 @app.patch("/lotes/{lote_id}", response_model=LoteFicha, tags=["lotes"])
-def corregir_lote(lote_id: int, datos: LotePatch, db: Session = Depends(get_db)):
+def corregir_lote(lote_id: int, datos: LotePatch, db: Session = Depends(get_db),
+                  u: Usuario = Depends(requiere(*auth.CAPTURAR))):
     """Cambia datos del lote (estado, destino propuesto, estilo...). El código no se puede cambiar."""
-    lote = _lote_o_404(db, lote_id)
+    lote = _lote_o_404(db, lote_id, u)
     cambios = datos.model_dump(exclude_unset=True)
     melga = cambios.pop("melga", None)
     if melga is not None:
-        parcela = sl.parcela_de(db, melga)
+        parcela = None if u.demo else sl.parcela_de(db, melga)
         if parcela is None:
             raise HTTPException(404, f"No existe la melga {melga}. Créala primero en /parcelas.")
         lote.parcela = parcela
     for campo, valor in cambios.items():
         setattr(lote, campo, valor)
     db.commit()
-    return _ficha(db, _lote_o_404(db, lote_id))
+    return _ficha(db, _lote_o_404(db, lote_id, u), u)
 
 
 @app.get("/resumen", response_model=ResumenOut, tags=["lotes"])
-def resumen(db: Session = Depends(get_db)):
+def resumen(db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
     """Tarjetas del tablero: lotes de los últimos 7 días por color de semáforo."""
-    umbral = obtener_config(db).umbral_activo
+    umbral = obtener_config(db, u.demo).umbral_activo
     desde = date.today() - timedelta(days=6)
-    q = select(Lote).where(Lote.fecha >= datetime.combine(desde, datetime.min.time())).options(
-        *_opciones_lote())
+    q = _alcance(select(Lote).where(Lote.fecha >= datetime.combine(desde, datetime.min.time())).options(
+        *_opciones_lote()), u)
     filas = [sl.resumen_lote(lote, umbral) for lote in db.scalars(q).all()]
     cuenta = lambda s: sum(1 for f in filas if f["semaforo"] == s)  # noqa: E731
     return {
@@ -387,13 +449,14 @@ def resumen(db: Session = Depends(get_db)):
 
 # ------------------------------------------------------- historia del lote
 @app.post("/lotes/{lote_id}/eventos", response_model=EventoOut, status_code=201, tags=["historia del lote"])
-def crear_evento(lote_id: int, datos: EventoIn, db: Session = Depends(get_db)):
+def crear_evento(lote_id: int, datos: EventoIn, db: Session = Depends(get_db),
+                 u: Usuario = Depends(requiere(*auth.CAPTURAR))):
     """Anota una etapa del proceso (fermentación, crianza, embotellado...)."""
-    lote = _lote_o_404(db, lote_id)
+    lote = _lote_o_404(db, lote_id, u)
     fecha = _fecha_local(datos.fecha)
     mas_reciente = max((e.fecha for e in lote.eventos), default=None)
     evento = EventoProceso(lote_id=lote.id, etapa=datos.etapa, fecha=fecha, recipiente=datos.recipiente,
-                           responsable=datos.responsable, notas=datos.notas)
+                           responsable=auth.quien(u, datos.responsable), notas=datos.notas)
     db.add(evento)
     # El estado del lote es el de su etapa más reciente: un evento viejo no lo hace retroceder.
     if mas_reciente is None or fecha >= mas_reciente:
@@ -404,8 +467,9 @@ def crear_evento(lote_id: int, datos: EventoIn, db: Session = Depends(get_db)):
 
 @app.post("/lotes/{lote_id}/almacenamiento", response_model=AlmacenamientoOut, status_code=201,
           tags=["historia del lote"])
-def crear_almacenamiento(lote_id: int, datos: AlmacenamientoIn, db: Session = Depends(get_db)):
-    lote = _lote_o_404(db, lote_id)
+def crear_almacenamiento(lote_id: int, datos: AlmacenamientoIn, db: Session = Depends(get_db),
+                         u: Usuario = Depends(requiere(*auth.CAPTURAR))):
+    lote = _lote_o_404(db, lote_id, u)
     registro = Almacenamiento(
         lote_id=lote.id, fecha=_fecha_local(datos.fecha), temperatura=datos.temperatura, luz=datos.luz,
         oxigeno_disuelto=datos.oxigeno_disuelto, tipo_cierre=datos.tipo_cierre, notas=datos.notas)
@@ -424,7 +488,7 @@ def _cata_out(cata: Cata) -> dict:
 
 
 @app.post("/catas", response_model=CataOut, status_code=201, tags=["historia del lote"])
-def crear_cata(datos: CataIn, db: Session = Depends(get_db)):
+def crear_cata(datos: CataIn, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.CAPTURAR))):
     """Registra la cata de un lote: 9 atributos de 1 a 5 y la calificación global de 0 a 10.
 
     El lote se indica con su id, su nombre o su código de trazabilidad (por ejemplo, el del QR).
@@ -432,10 +496,12 @@ def crear_cata(datos: CataIn, db: Session = Depends(get_db)):
     if datos.id_cliente:
         previa = db.scalars(select(Cata).where(Cata.id_cliente == datos.id_cliente)).first()
         if previa is not None:
+            _ver(u, previa.lote)
             return _cata_out(previa)
-    lote = sl.lote_o_404(db, lote_id=datos.lote_id, codigo=datos.codigo)
+    lote = _ver(u, sl.lote_o_404(db, lote_id=datos.lote_id, codigo=datos.codigo))
     cata = Cata(
-        lote_id=lote.id, id_cliente=datos.id_cliente, fecha=_fecha_local(datos.fecha), catador=datos.catador,
+        lote_id=lote.id, id_cliente=datos.id_cliente, fecha=_fecha_local(datos.fecha),
+        catador=auth.quien(u, datos.catador), usuario_id=_uid(u),
         etapa=datos.etapa, calificacion_global=datos.calificacion_global, notas=datos.notas,
         **{a: getattr(datos, a) for a in cat.CLAVES_CATA},
     )
@@ -452,8 +518,8 @@ def crear_cata(datos: CataIn, db: Session = Depends(get_db)):
 
 
 @app.get("/lotes/{lote_id}/catas", response_model=list[CataOut], tags=["historia del lote"])
-def listar_catas(lote_id: int, db: Session = Depends(get_db)):
-    return [_cata_out(c) for c in _lote_o_404(db, lote_id).catas]
+def listar_catas(lote_id: int, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
+    return [_cata_out(c) for c in _lote_o_404(db, lote_id, u).catas]
 
 
 # ----------------------------------------------------------- parcelas y viñedo
@@ -473,12 +539,16 @@ def _codigo_melga(texto: str) -> str:
 
 
 @app.get("/parcelas", response_model=list[ParcelaOut], tags=["viñedo"])
-def listar_parcelas(db: Session = Depends(get_db)):
+def listar_parcelas(db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
+    if u.demo:
+        return []
     return db.scalars(select(Parcela).order_by(Parcela.codigo)).all()
 
 
 @app.post("/parcelas", response_model=ParcelaOut, status_code=201, tags=["viñedo"])
-def crear_parcela(datos: ParcelaIn, db: Session = Depends(get_db)):
+def crear_parcela(datos: ParcelaIn, db: Session = Depends(get_db),
+                  u: Usuario = Depends(requiere(*auth.ESCRIBIR_PARCELAS))):
+    _sin_demo(u)
     codigo = _codigo_melga(datos.codigo)
     if sl.parcela_de(db, codigo) is not None:
         raise HTTPException(409, f"Ya existe la melga {codigo}.")
@@ -489,7 +559,9 @@ def crear_parcela(datos: ParcelaIn, db: Session = Depends(get_db)):
 
 
 @app.put("/parcelas/{parcela_id}", response_model=ParcelaOut, tags=["viñedo"])
-def actualizar_parcela(parcela_id: int, datos: ParcelaIn, db: Session = Depends(get_db)):
+def actualizar_parcela(parcela_id: int, datos: ParcelaIn, db: Session = Depends(get_db),
+                       u: Usuario = Depends(requiere(*auth.ESCRIBIR_PARCELAS))):
+    _sin_demo(u)
     parcela = _parcela_o_404(db, parcela_id)
     codigo = _codigo_melga(datos.codigo)
     otra = sl.parcela_de(db, codigo)
@@ -502,13 +574,16 @@ def actualizar_parcela(parcela_id: int, datos: ParcelaIn, db: Session = Depends(
 
 
 @app.get("/parcelas/{parcela_id}/campanias", response_model=list[CampaniaOut], tags=["viñedo"])
-def listar_campanias(parcela_id: int, db: Session = Depends(get_db)):
+def listar_campanias(parcela_id: int, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
+    _sin_demo(u)
     return _parcela_o_404(db, parcela_id).campanias
 
 
 @app.put("/parcelas/{parcela_id}/campanias/{anada}", response_model=CampaniaOut, tags=["viñedo"])
-def guardar_campania(parcela_id: int, anada: int, datos: CampaniaIn, db: Session = Depends(get_db)):
+def guardar_campania(parcela_id: int, anada: int, datos: CampaniaIn, db: Session = Depends(get_db),
+                     u: Usuario = Depends(requiere(*auth.ESCRIBIR_PARCELAS))):
     """Crea o reemplaza los datos del viñedo de una añada."""
+    _sin_demo(u)
     if not 1990 <= anada <= 2100:
         raise HTTPException(422, "La añada debe ser un año entre 1990 y 2100.")
     parcela = _parcela_o_404(db, parcela_id)
@@ -524,15 +599,16 @@ def guardar_campania(parcela_id: int, anada: int, datos: CampaniaIn, db: Session
 
 # ----------------------------------------------------------------- decisiones
 @app.post("/decisiones", response_model=DecisionOut, status_code=201, tags=["decisiones"])
-def crear_decision(datos: DecisionIn, db: Session = Depends(get_db)):
+def crear_decision(datos: DecisionIn, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.DECIDIR))):
     lote = db.scalars(select(Lote).where(Lote.id == datos.lote_id).options(*_opciones_lote())).first()
     if lote is None:
         raise HTTPException(404, "No existe ese lote.")
+    _ver(u, lote)
     # Se anota la versión del modelo de la evaluación que Sergio tenía a la vista (si hay una).
     evaluado = sl.analisis_evaluado(lote)
     version = evaluado.prediccion.version_modelo if evaluado else None
-    dec = Decision(lote_id=lote.id, decision=datos.decision, quien=datos.quien,
-                   comentario=datos.comentario, version_modelo=version)
+    dec = Decision(lote_id=lote.id, decision=datos.decision, quien=auth.quien(u, datos.quien),
+                   usuario_id=_uid(u), comentario=datos.comentario, version_modelo=version)
     db.add(dec)
     db.commit()
     return dec
@@ -540,17 +616,18 @@ def crear_decision(datos: DecisionIn, db: Session = Depends(get_db)):
 
 # -------------------------------------------------------------- configuración
 @app.get("/configuracion", response_model=ConfiguracionOut, tags=["configuración"])
-def leer_configuracion(db: Session = Depends(get_db)):
-    return obtener_config(db)
+def leer_configuracion(db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
+    return obtener_config(db, u.demo)
 
 
 @app.put("/configuracion", response_model=ConfiguracionOut, tags=["configuración"])
-def guardar_configuracion(datos: ConfiguracionIO, db: Session = Depends(get_db)):
-    cfg = obtener_config(db)
+def guardar_configuracion(datos: ConfiguracionIO, db: Session = Depends(get_db),
+                          u: Usuario = Depends(requiere(*auth.DECIDIR))):
+    cfg = obtener_config(db, u.demo)
     cfg.umbral_activo = datos.umbral_activo
     cfg.costo_falso_premium = datos.costo_falso_premium
     cfg.costo_bueno_perdido = datos.costo_bueno_perdido
-    cfg.actualizado_por = datos.actualizado_por
+    cfg.actualizado_por = auth.quien(u, datos.actualizado_por)
     cfg.actualizado = ahora()
     db.commit()
     return cfg
@@ -561,9 +638,10 @@ def perilla(
     costo_falso_premium: float | None = Query(None, ge=0, description="Si se omite, usa el guardado"),
     costo_bueno_perdido: float | None = Query(None, ge=0, description="Si se omite, usa el guardado"),
     db: Session = Depends(get_db),
+    u: Usuario = Depends(requiere(*auth.LEER)),
 ):
     """Costo esperado de cada umbral y recomendación del más barato."""
-    cfg = obtener_config(db)
+    cfg = obtener_config(db, u.demo)
     c_fp = cfg.costo_falso_premium if costo_falso_premium is None else costo_falso_premium
     c_fn = cfg.costo_bueno_perdido if costo_bueno_perdido is None else costo_bueno_perdido
     resultado = calcular_perilla(sm.cargar_metricas()["umbrales"], c_fp, c_fn)
@@ -577,13 +655,13 @@ def perilla(
 
 # ------------------------------------------------------------------ simulador
 @app.post("/simular", response_model=SimularOut, tags=["lotes"])
-def simular(datos: SimularIn, db: Session = Depends(get_db)):
+def simular(datos: SimularIn, db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
     """Nueva probabilidad con valores modificados. No guarda nada."""
-    umbral = obtener_config(db).umbral_activo
+    umbral = obtener_config(db, u.demo).umbral_activo
     base: dict[str, float] = {}
     original = None
     if datos.lote_id is not None:
-        lote = _lote_o_404(db, datos.lote_id)
+        lote = _lote_o_404(db, datos.lote_id, u)
         evaluado = sl.analisis_evaluado(lote)
         if evaluado is None:
             raise HTTPException(422, "Ese lote todavía no tiene un análisis completo para simular.")
@@ -608,10 +686,10 @@ def simular(datos: SimularIn, db: Session = Depends(get_db)):
 
 # ------------------------------------------------------------------ exportar
 @app.get("/exportar.csv", tags=["lotes"])
-def exportar_csv(db: Session = Depends(get_db)):
+def exportar_csv(db: Session = Depends(get_db), u: Usuario = Depends(requiere(*auth.LEER))):
     """Lotes y decisiones en CSV (abre directo en Excel)."""
-    umbral = obtener_config(db).umbral_activo
-    lotes = db.scalars(select(Lote).order_by(Lote.fecha.desc()).options(*_opciones_lote())).all()
+    umbral = obtener_config(db, u.demo).umbral_activo
+    lotes = db.scalars(_alcance(select(Lote).order_by(Lote.fecha.desc()).options(*_opciones_lote()), u)).all()
     salida = io.StringIO()
     w = csv.writer(salida)
     w.writerow(
@@ -648,6 +726,9 @@ def exportar_csv(db: Session = Depends(get_db)):
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="vinoscore_lotes.csv"'},
     )
+
+
+app.include_router(router_usuarios)
 
 
 # --------------------------------------------- web ya compilada (modo un solo servicio)

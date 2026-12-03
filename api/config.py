@@ -11,7 +11,18 @@ load_dotenv(RAIZ / ".env")
 
 # Para pasar a PostgreSQL basta con cambiar esta variable, por ejemplo:
 #   DATABASE_URL=postgresql+psycopg://usuario:clave@servidor:5432/vinoscore
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(RAIZ / 'vinoscore.db').as_posix()}")
+def normalizar_url_bd(url: str) -> str:
+    """Acepta la cadena tal como la da Supabase (postgresql://… o postgres://…) y la deja lista
+    para el controlador psycopg 3, que es el que viene en requirements.txt."""
+    url = url.strip()
+    for viejo in ("postgresql://", "postgres://"):
+        if url.startswith(viejo):
+            return "postgresql+psycopg://" + url[len(viejo):]
+    return url
+
+
+DATABASE_URL = normalizar_url_bd(
+    os.getenv("DATABASE_URL") or f"sqlite:///{(RAIZ / 'vinoscore.db').as_posix()}")
 
 RUTA_MODELO = Path(os.getenv("MODELO_PATH", RAIZ / "modelo" / "vinoscore_rf.joblib"))
 RUTA_METRICAS = Path(os.getenv("METRICAS_PATH", RAIZ / "modelo" / "metricas.json"))
@@ -43,3 +54,13 @@ TRAZ_VALLE = os.getenv("TRAZ_VALLE", "TUL").strip().upper()           # código 
 TRAZ_REGION = os.getenv("TRAZ_REGION", "Valle del Tulum").strip()     # región de los lotes nuevos
 TRAZ_ANCHO_N = int(os.getenv("TRAZ_ANCHO_N", "3"))                    # dígitos del consecutivo
 TRAZ_VARIEDADES = os.getenv("TRAZ_VARIEDADES", "")                    # JSON: {"Malbec": "MAL", ...}
+
+# ----------------------------------------------------------- inicio de sesión
+# "off": sin inicio de sesión (computadora local y pruebas): todos son el dueño y se ve todo.
+# "supabase": cada petición trae el JWT de Supabase Auth y la API lo valida (api/auth.py).
+# Sin SUPABASE_URL el modo es "off". En producción (ENTORNO=produccion) "off" no se permite.
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET", "").strip()   # solo proyectos con la clave HS256 antigua
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()  # solo para /usuarios (admin)
+AUTH_MODE = os.getenv("AUTH_MODE", "supabase" if SUPABASE_URL else "off").strip().lower()
+ENTORNO = os.getenv("ENTORNO", "local").strip().lower()  # "produccion" en el hosting

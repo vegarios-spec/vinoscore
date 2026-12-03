@@ -235,15 +235,18 @@ def parcela_de(db: Session, melga: str | None) -> Parcela | None:
 def nuevo_lote(db: Session, *, codigo: str | None, tanque: str, variedad: str | None,
                anada: int | None, melga: str | None, region: str | None, tipo_vino: str | None,
                estilo: str | None, destino: str | None, etapa: str | None, responsable: str,
-               fecha: datetime, es_demo: bool = False, valle: str | None = None) -> Lote:
-    """Arma el lote (sin guardarlo) con su código de trazabilidad y su primer evento de proceso."""
-    parcela = parcela_de(db, melga)
+               fecha: datetime, es_demo: bool = False, valle: str | None = None,
+               usuario_id: str | None = None, usar_parcelas: bool = True) -> Lote:
+    """Arma el lote (sin guardarlo) con su código de trazabilidad y su primer evento de proceso.
+
+    `usar_parcelas=False` (modo demostración): no se enlaza con las melgas reales de la finca."""
+    parcela = parcela_de(db, melga) if usar_parcelas else None
     variedad = variedad or (parcela.variedad if parcela else None)
     codigo_traz = traz.siguiente_codigo(
         db, valle=valle, anada=anada, variedad=variedad, melga=melga)
     lote = Lote(
         codigo=codigo or codigo_traz, codigo_trazabilidad=codigo_traz, tanque=tanque, fecha=fecha,
-        es_demo=es_demo, variedad=variedad, anada=anada,
+        es_demo=es_demo, usuario_id=usuario_id, variedad=variedad, anada=anada,
         region=region or config.TRAZ_REGION,
         tipo_vino=tipo_vino or cat.tipo_de_variedad(variedad), estilo=estilo,
         parcela=parcela, destino_propuesto=destino, estado=etapa,

@@ -16,7 +16,8 @@ from api import migraciones, models  # noqa: F401
 from api.db import Base
 from api.migraciones import REVISION_INICIAL, preparar_base
 
-HEAD = "0002_modelo_datos_trazabilidad"
+REV_0002 = "0002_modelo_datos_trazabilidad"
+HEAD = "0003_usuarios_y_reglas_por_fila"
 ESQUEMA_ANTERIOR = Path(__file__).with_name("esquema_anterior.sql")
 
 
@@ -199,3 +200,48 @@ def test_bajar_se_niega_si_hay_analisis_incompletos(motor):
         _bajar(motor, REVISION_INICIAL)
     with motor.connect() as c:
         assert c.execute(text("SELECT COUNT(*) FROM analisis")).scalar() == 3
+
+
+# ------------------------------------------------------------- 0003: usuarios y RLS
+def test_0003_agrega_usuario_id_sin_perder_datos(motor):
+    _base_anterior(motor)
+    _subir(motor, REV_0002)
+    _subir(motor, HEAD)
+    insp = inspect(motor)
+    for tabla in ("lotes", "analisis", "decisiones", "catas"):
+        assert "usuario_id" in {c["name"] for c in insp.get_columns(tabla)}, tabla
+    with motor.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM lotes")).scalar() == 3
+        assert c.execute(text("SELECT COUNT(*) FROM lotes WHERE usuario_id IS NULL")).scalar() == 3
+
+
+def test_0003_se_puede_bajar_a_0002_y_volver_a_subir(motor):
+    _base_anterior(motor)
+    _subir(motor, HEAD)
+    _bajar(motor, REV_0002)
+    insp = inspect(motor)
+    for tabla in ("lotes", "analisis", "decisiones", "catas"):
+        assert "usuario_id" not in {c["name"] for c in insp.get_columns(tabla)}, tabla
+    _subir(motor, HEAD)
+    with motor.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM lotes")).scalar() == 3
+
+
+def test_0003_rls_cubre_todas_las_tablas_de_la_aplicacion():
+    """El SQL de RLS (solo PostgreSQL) debe activarse en TODAS las tablas, o quedaría una abierta
+    a la clave pública de Supabase."""
+    import importlib.util
+    ruta = Path(migraciones.__file__).resolve().parent.parent / "alembic" / "versions" / "0003_usuarios_y_reglas_por_fila.py"
+    spec = importlib.util.spec_from_file_location("m0003", ruta)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    sql = " ".join(m.sentencias_rls())
+    tablas = set(models.Base.metadata.tables) | {"alembic_version"}
+    assert set(m.TABLAS) == tablas
+    for t in tablas:
+        assert f'ALTER TABLE public."{t}" ENABLE ROW LEVEL SECURITY' in sql, t
+        assert f'REVOKE ALL ON public."{t}" FROM anon' in sql, t
+    # Solo lectura para usuarios con sesión; nunca políticas de escritura.
+    assert "FOR SELECT TO authenticated" in sql
+    assert "FOR INSERT" not in sql and "FOR UPDATE" not in sql and "FOR ALL" not in sql
+    assert set(m.CONDICIONES) <= set(m.TABLAS)
