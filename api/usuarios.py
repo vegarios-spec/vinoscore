@@ -47,6 +47,14 @@ class UsuarioPatch(BaseModel):
     contrasena: str | None = Field(default=None, min_length=10, max_length=72)
 
 
+def _cabeceras_servicio(llave: str) -> dict:
+    """Las llaves nuevas (sb_secret_…) no son JWT: solo van en `apikey`. La llave antigua
+    service_role sí es un JWT y se manda también como Bearer."""
+    if llave.startswith("sb_secret_"):
+        return {"apikey": llave}
+    return {"apikey": llave, "Authorization": f"Bearer {llave}"}
+
+
 class ClienteSupabase:
     """Las pocas llamadas de administración que hacen falta. Se puede sustituir en las pruebas."""
 
@@ -57,8 +65,7 @@ class ClienteSupabase:
                      "(faltan SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY).")
         self._http = httpx.Client(
             base_url=f"{config.SUPABASE_URL}/auth/v1/admin", timeout=15, transport=transporte,
-            headers={"apikey": config.SUPABASE_SERVICE_ROLE_KEY,
-                     "Authorization": f"Bearer {config.SUPABASE_SERVICE_ROLE_KEY}"})
+            headers=_cabeceras_servicio(config.SUPABASE_SERVICE_ROLE_KEY))
 
     def _llamar(self, metodo: str, ruta: str, **kw) -> dict:
         try:
