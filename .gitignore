@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# Valores públicos de la web (sin secretos); ver el encabezado del archivo
+!web/.env.production
 
 # --- Python ---
 .venv/

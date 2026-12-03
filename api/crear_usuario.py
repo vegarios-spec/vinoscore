@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import sys
 
 import httpx
@@ -29,12 +30,20 @@ def main() -> int:
     p.add_argument("--nombre", required=True, help="Nombre que saldrá en las capturas y decisiones")
     p.add_argument("--rol", required=True, choices=ROLES)
     p.add_argument("--demo", action="store_true", help="Cuenta de demostración: solo ve y crea datos DEMO")
+    p.add_argument("--contrasena-en", metavar="VARIABLE",
+                   help="Nombre de una variable de entorno (o del .env) con la contraseña; así no se teclea ni queda en el historial")
     a = p.parse_args()
 
     if not config.SUPABASE_URL or not config.SUPABASE_SERVICE_ROLE_KEY:
         print("Faltan SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el archivo .env.", file=sys.stderr)
         return 1
-    contrasena = getpass.getpass("Contraseña (mínimo 10 caracteres; Enter para no cambiarla si la cuenta ya existe): ")
+    if a.contrasena_en:
+        contrasena = os.getenv(a.contrasena_en, "")
+        if not contrasena:
+            print(f"La variable {a.contrasena_en} está vacía o no existe.", file=sys.stderr)
+            return 1
+    else:
+        contrasena = getpass.getpass("Contraseña (mínimo 10 caracteres; Enter para no cambiarla si la cuenta ya existe): ")
     if contrasena and len(contrasena) < 10:
         print("La contraseña debe tener al menos 10 caracteres.", file=sys.stderr)
         return 1

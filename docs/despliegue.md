@@ -123,7 +123,6 @@ Cuando te pida las variables marcadas `sync: false`, o después en **Environment
 | `DATABASE_URL` | La cadena del **Session pooler** (paso 1) |
 | `SUPABASE_URL` | `https://<referencia>.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | La clave **service_role** |
-| `SUPABASE_JWT_SECRET` | Solo si el proyecto usa HS256; si no, déjala vacía |
 | `CORS_ORIGINS` | La URL de la web en Vercel **sin diagonal final** (se llena en el paso 5; al principio pon `http://localhost:5173`) |
 | `ENTORNO` / `AUTH_MODE` | Ya vienen en `render.yaml` (`produccion` / `supabase`) |
 
@@ -146,14 +145,7 @@ El plan gratuito de Render **duerme el servicio tras 15 minutos sin tráfico** y
 
 - **Root Directory:** `web`
 - **Framework Preset:** Vite (lo detecta; el `web/vercel.json` ya trae el resto)
-- **Environment Variables** (todas las `VITE_*` quedan dentro del código público de la web, por eso **aquí no va ningún secreto**):
-
-| Variable | Valor |
-|---|---|
-| `VITE_API_URL` | `https://<tu-api>.onrender.com` (sin diagonal final) |
-| `VITE_SUPABASE_URL` | `https://<referencia>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | La clave **anon / publishable** |
-| `VITE_DEMO_ENOLOGA` / `VITE_DEMO_DIRECCION` | (opcional) correos de las cuentas demo si usaste otros |
+- **Environment Variables:** no hace falta ninguna. Los tres valores públicos de la web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` —la clave *publishable*, pública por diseño— y `VITE_API_URL`) están en [`web/.env.production`](../web/.env.production), que Vite lee al compilar. **Ese archivo no lleva ningún secreto**; si cambian la API o el proyecto de Supabase, se edita ahí. (También se pueden definir como variables del panel de Vercel, que tienen prioridad.)
 
 **Deploy.** Obtienes una URL como `https://vinoscore.vercel.app` con HTTPS. La web es una PWA: en el celular se puede “Agregar a pantalla de inicio” y la enóloga puede capturar sin conexión (se sincroniza al volver la señal).
 
@@ -219,11 +211,11 @@ Antes de subir, comprueba que no se cuele ningún secreto ni correo personal (el
 
 ```bash
 git diff --cached | grep -nEi "eyJ[A-Za-z0-9_-]{20,}\.|service_role|secret|password|passwd|pooler\.supabase\.com|postgres(ql)?(\+psycopg)?://[^ ]*:[^ @]+@|[A-Za-z0-9._%+-]+@(gmail|hotmail|outlook|yahoo)\.com"
-git ls-files | grep -E "(^|/)\.env($|\.)" | grep -v "\.env\.example"
+git ls-files | grep -E "(^|/)\.env($|\.)" | grep -vE "\.env\.example|web/\.env\.production"
 ```
 
 - La primera línea revisa lo que vas a subir: tokens JWT, claves, contraseñas, cadenas de conexión con clave y correos personales. Aparecerán falsos positivos (la palabra `service_role` o `password` en el código o esta guía): lo que **nunca** debe salir son valores reales.
-- La segunda confirma que ningún `.env` está en Git (solo `.env.example`, que lleva los nombres sin valores).
+- La segunda confirma que ningún `.env` está en Git (solo `.env.example`, con nombres sin valores, y `web/.env.production`, con valores públicos).
 - Los commits usan el correo `noreply` de GitHub, no el personal.
 - Si un secreto llegó a subirse: **rótalo** (genera uno nuevo en Supabase/Render), no basta con borrarlo del historial.
 

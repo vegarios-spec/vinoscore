@@ -20,7 +20,5 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY   # solo en el servidor
         sync: false
-      - key: SUPABASE_JWT_SECRET         # solo si tu proyecto firma con la clave antigua (HS256); si no, déjala vacía
-        sync: false
       - key: CORS_ORIGINS       # la URL de la web en Vercel, sin diagonal final
         sync: false
